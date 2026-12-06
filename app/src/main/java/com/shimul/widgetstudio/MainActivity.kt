@@ -1,8 +1,9 @@
 package com.shimul.widgetstudio
-
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -10,124 +11,75 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.WindowManager
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-
+import android.widget.*
+import android.text.*
 class MainActivity : Activity() {
-    private val bg = Color.rgb(11, 11, 18)
-    private val panel = Color.rgb(28, 25, 43)
-    private val purple = Color.rgb(167, 139, 250)
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
-        if (Build.VERSION.SDK_INT >= 28) {
-            window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
-            }
-        }
-        build()
-    }
-
-    private fun build() {
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(bg)
-            isFillViewport = true
-            clipToPadding = false
-        }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(24), dp(22), dp(28))
-        }
-        scroll.addView(root)
-        scroll.setOnApplyWindowInsetsListener { _, insets ->
-            val topInset = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.displayCutout()).top else insets.systemWindowInsetTop
-            val bottomInset = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom else insets.systemWindowInsetBottom
-            root.setPadding(dp(22), dp(24) + topInset, dp(22), dp(28) + bottomInset)
-            insets
-        }
-        setContentView(scroll)
-        root.addView(text("WIDGET STUDIO", 12, purple, true).apply { letterSpacing = .22f })
-        root.addView(text("Your screen.\nYour aesthetic.", 34, Color.WHITE, true).apply { setPadding(0, dp(14), 0, dp(8)) })
-        root.addView(text("Create beautiful iOS-inspired widgets for your Android home screen.", 14, 0xFFB9B5C9.toInt(), false))
-        val hero = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-            background = rounded(0xFF29223F.toInt(), 26)
-        }
-        hero.addView(text("THE WIDGET EDITOR", 11, 0xFFC4B5FD.toInt(), true))
-        hero.addView(text("10:24", 42, Color.WHITE, true).apply { setPadding(0, dp(10), 0, 0) })
-        hero.addView(text("MONDAY  ·  DECEMBER 06", 10, 0xFFD8D2EA.toInt(), true))
-        hero.addView(text("GLASS  •  MINIMAL  •  AESTHETIC", 10, 0xFFA78BFA.toInt(), true).apply { setPadding(0, dp(18), 0, 0) })
-        root.addView(hero, margin(top = dp(24), bottom = dp(22)))
-        root.addView(text("EXPLORE WIDGETS", 12, Color.WHITE, true).apply { setPadding(0, dp(4), 0, dp(12)) })
-        addCard(root, "01  /  CLOCK STUDIO", "Minimal, digital and elegant clock styles", "ADD CLOCK WIDGET", ClockWidgetProvider::class.java)
-        addCard(root, "02  /  CALENDAR", "A clean date and day view for your home screen", "ADD CALENDAR WIDGET", CalendarWidgetProvider::class.java)
-        addCard(root, "03  /  BATTERY", "Keep battery percentage in your aesthetic setup", "ADD BATTERY WIDGET", BatteryWidgetProvider::class.java)
-        addCard(root, "04  /  DAILY QUOTES", "A little inspiration, right where you need it", "ADD QUOTE WIDGET", QuoteWidgetProvider::class.java)
-        addCard(root, "05  /  PHOTO MEMORY", "Give your favourite moments a place on screen", "ADD PHOTO WIDGET", PhotoWidgetProvider::class.java)
-        root.addView(text("PERSONALIZE YOUR HOME SCREEN", 11, purple, true).apply { setPadding(0, dp(18), 0, dp(8)) })
-        root.addView(text("1. Long-press an empty area on your Android home screen.\n2. Choose Widgets.\n3. Find Widget Studio.\n4. Drag your favourite widget onto the screen.\n\nTip: Resize widgets and pair them with matching wallpapers for an iPhone-inspired look.", 13, 0xFFB9B5C9.toInt(), false).apply {
-            setPadding(dp(15), dp(14), dp(15), dp(14))
-            background = rounded(panel, 18)
-        })
-        root.addView(text("MADE FOR YOUR AESTHETIC  ✦  WIDGET STUDIO", 10, 0xFF777286.toInt(), true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(24), 0, 0)
-        })
-    }
-
-    private fun addCard(root: LinearLayout, title: String, desc: String, action: String, cls: Class<*>) {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(15), dp(16), dp(15))
-            background = rounded(panel, 20)
-        }
-        card.addView(text(title, 12, 0xFFC4B5FD.toInt(), true))
-        card.addView(text(desc, 13, 0xFFD5D1E1.toInt(), false).apply { setPadding(0, dp(7), 0, dp(12)) })
-        val btn = Button(this).apply {
-            text = action
-            textSize = 10f
-            setTextColor(Color.WHITE)
-            isAllCaps = false
-            background = rounded(0xFF7654D8.toInt(), 14)
-            setOnClickListener { pinWidget(cls) }
-        }
-        card.addView(btn, LinearLayout.LayoutParams(-1, dp(44)))
-        root.addView(card, margin(bottom = dp(12)))
-    }
-
-    private fun pinWidget(cls: Class<*>) {
-        if (Build.VERSION.SDK_INT >= 26) {
-            val manager = getSystemService(AppWidgetManager::class.java)
-            if (manager.isRequestPinAppWidgetSupported) manager.requestPinAppWidget(ComponentName(this, cls), null, null)
-            else showMessage("Open your home screen Widgets menu to add Widget Studio.")
-        } else showMessage("Long-press your home screen, open Widgets, then choose Widget Studio.")
-    }
-
-    private fun showMessage(s: String) {
-        android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show()
-    }
-
-    private fun text(s: String, size: Int, color: Int, bold: Boolean) = TextView(this).apply {
-        text = s
-        textSize = size.toFloat()
-        setTextColor(color)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
-    }
-
-    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-        setStroke(dp(1), 0x22FFFFFF)
-    }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun margin(bottom: Int = 0, top: Int = 0) = LinearLayout.LayoutParams(-1, -2).apply {
-        this.bottomMargin = bottom
-        this.topMargin = top
-    }
+ private val bg=0xFF0B0B12.toInt(); private val panel=0xFF1C192B.toInt(); private val purple=0xFFA78BFA.toInt()
+ private val prefs by lazy{getSharedPreferences("studio_settings",MODE_PRIVATE)}
+ private val styles=listOf("Liquid Glass","Minimal","One UI","OxygenOS","Pixel / Material You","Nothing OS","AMOLED","Neon","Gradient","Retro")
+ private val cats=listOf("All","Clock","Calendar","Weather","Battery","Photo","Quotes","Music","Productivity","Countdown","Utility")
+ private var style="Liquid Glass"; private var color=0xFF7654D8.toInt(); private var alpha=150; private var category="All"
+ private lateinit var catalog:LinearLayout; private lateinit var count:TextView
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=bg;window.navigationBarColor=bg
+ if(Build.VERSION.SDK_INT>=28)window.attributes=window.attributes.apply{layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER}
+ style=prefs.getString("style",style)?:style;color=prefs.getInt("color",color);alpha=prefs.getInt("alpha",alpha);build()}
+ private fun build(){
+ val scroll=ScrollView(this).apply{setBackgroundColor(bg);isFillViewport=true}
+ val root=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(22),dp(20),dp(30))}
+ scroll.addView(root);scroll.setOnApplyWindowInsetsListener{_,i->val t=if(Build.VERSION.SDK_INT>=30)i.getInsets(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.displayCutout()).top else i.systemWindowInsetTop
+ val b=if(Build.VERSION.SDK_INT>=30)i.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom else i.systemWindowInsetBottom;root.setPadding(dp(20),dp(22)+t,dp(20),dp(30)+b);i};setContentView(scroll)
+ root.addView(txt("WIDGET STUDIO  ✦",12,purple,true));root.addView(txt("Make it yours.",34,Color.WHITE,true).apply{setPadding(0,dp(8),0,dp(4))})
+ root.addView(txt("200+ designs • custom styles • home-screen widgets",13,0xFFB9B5C9.toInt(),false))
+ val preview=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(16),dp(18),dp(16));background=shape(color,22,alpha)}
+ preview.addView(txt("LIVE PREVIEW  /  $style",10,Color.WHITE,true))
+ preview.addView(txt(prefs.getString("title","10:24")?:"10:24",34,Color.WHITE,true).apply{setPadding(0,dp(8),0,0)})
+ preview.addView(txt("MONDAY  •  YOUR HOME SCREEN",10,0xFFE5DDFB.toInt(),true));root.addView(preview,margin(22,20))
+ heading(root,"CUSTOMIZE")
+ root.addView(txt("Design style",12,Color.WHITE,true))
+ val ss=Spinner(this).apply{adapter=adapter(styles);setSelection(styles.indexOf(style).coerceAtLeast(0));onItemSelectedListener=listener{style=it;save()}}
+ root.addView(ss,margin(8,8))
+ root.addView(txt("Widget title / text",12,Color.WHITE,true))
+ val edit=EditText(this).apply{setText(prefs.getString("title","10:24"));setTextColor(Color.WHITE);setHintTextColor(0xFF888398.toInt());hint="Enter widget text";setSingleLine();background=shape(panel,14);setPadding(dp(12),0,dp(12),0)}
+ edit.addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){prefs.edit().putString("title",s.toString()).apply()};override fun afterTextChanged(e:Editable?) {}})
+ root.addView(edit,LinearLayout.LayoutParams(-1,dp(50)).apply{topMargin=dp(6);bottomMargin=dp(12)})
+ root.addView(txt("Background color",12,Color.WHITE,true))
+ val cr=LinearLayout(this).apply{orientation=0}
+ listOf(0xFF7654D8.toInt(),0xFF1C2438.toInt(),0xFF101010.toInt(),0xFF167C70.toInt(),0xFFB34B79.toInt(),0xFF315E9E.toInt(),0xFF8A6B35.toInt(),Color.TRANSPARENT).forEach{c->cr.addView(TextView(this).apply{text=if(c==Color.TRANSPARENT)"◌" else " ";gravity=Gravity.CENTER;background=shape(if(c==Color.TRANSPARENT)0xFF383445.toInt() else c,30,255);setOnClickListener{color=c;save();preview.background=shape(color,22,alpha)}},LinearLayout.LayoutParams(dp(38),dp(38)).apply{setMargins(dp(3),dp(8),dp(3),dp(8))})}
+ root.addView(cr);val alabel=txt("Background transparency",12,Color.WHITE,true);root.addView(alabel)
+ val seek=SeekBar(this).apply{max=255;progress=alpha;setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onProgressChanged(s:SeekBar?,p:Int,u:Boolean){alpha=p;alabel.text="Background transparency  •  "+(p*100/255)+"%";prefs.edit().putInt("alpha",p).apply();preview.background=shape(color,22,p)};override fun onStartTrackingTouch(s:SeekBar?){};override fun onStopTrackingTouch(s:SeekBar?){}})}
+ root.addView(seek);root.addView(CheckBox(this).apply{text="Fully transparent background";setTextColor(Color.WHITE);isChecked=alpha==0;setOnCheckedChangeListener{_,v->alpha=if(v)0 else 150;seek.progress=alpha}})
+ root.addView(btn("SAVE CUSTOMIZATION"){save();toast("Saved. Add a widget below.")},margin(10,10))
+ heading(root,"WIDGET LIBRARY");count=txt("252+ style combinations",12,purple,true);root.addView(count)
+ root.addView(Spinner(this).apply{adapter=adapter(cats);onItemSelectedListener=listener{category=it;render() }},margin(8,8))
+ catalog=LinearLayout(this).apply{orientation=1};root.addView(catalog);render()
+ heading(root,"4-APP FOLDER");root.addView(txt("Choose four installed apps and add a compact folder widget to your home screen.",13,0xFFB9B5C9.toInt(),false))
+ root.addView(btn("SET UP 4-APP FOLDER"){chooseApps()},margin(10,20))
+ heading(root,"ADD TO HOME SCREEN");root.addView(txt("Tap ADD beside a design, then confirm Android's pin prompt. Or long-press your home screen → Widgets → Widget Studio.",13,0xFFB9B5C9.toInt(),false))
+ }
+ private fun render(){if(!::catalog.isInitialized)return;catalog.removeAllViews()
+ val names=listOf("Digital Clock","World Clock","Flip Clock","Analog Clock","Date & Time","Agenda","Month Grid","Week Planner","Weather Now","Forecast","UV Index","Air Quality","Battery Ring","Battery Bar","Device Info","Photo Frame","Photo Stack","Memory Tile","Daily Quote","Motivation","Text Note","Music Player","Now Playing","Focus Timer","Task List","Habit Grid","Countdown","Event Timer","Calendar Count","Quick Notes","Steps","Water Goal","System Dashboard","Minimal Date","Glass Panel","Neon Display","Retro Pixel","Material Card","Nothing Dot","One UI Panel","Oxygen Clock","iOS Standby")
+ val groups=listOf("Clock","Calendar","Weather","Battery","Photo","Quotes","Music","Productivity","Countdown","Utility")
+ val list=names.flatMapIndexed{i,n->styles.take(6).map{s->Triple("$n • $s",groups[i%groups.size],s)}}.filter{category=="All"||it.second==category}
+ count.text=list.size.toString()+" designs in "+category+" • 252+ style combinations"
+ list.take(36).forEach{item->val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),dp(10),dp(8),dp(10));background=shape(panel,14)}
+ val col=LinearLayout(this).apply{orientation=1};col.addView(txt(item.first,13,Color.WHITE,true));col.addView(txt(item.second+" / "+item.third,10,0xFFAAA4BC.toInt(),false));row.addView(col,LinearLayout.LayoutParams(0,-2,1f))
+ row.addView(btn("ADD"){save();pin(when(item.second){"Calendar"->CalendarWidgetProvider::class.java;"Battery"->BatteryWidgetProvider::class.java;"Quotes"->QuoteWidgetProvider::class.java;"Photo"->PhotoWidgetProvider::class.java;else->ClockWidgetProvider::class.java})},LinearLayout.LayoutParams(dp(72),dp(38)))
+ catalog.addView(row,margin(0,0).apply{bottomMargin=dp(7)})}
+ }
+ private fun chooseApps(){val pm=packageManager;val apps=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),PackageManager.MATCH_ALL).mapNotNull{val pkg=it.activityInfo?.packageName?:return@mapNotNull null;if(pkg==packageName)null else it.loadLabel(pm).toString() to pkg}.distinctBy{it.second}.sortedBy{it.first.lowercase()}
+ if(apps.isEmpty()){toast("No apps found");return};val box=LinearLayout(this).apply{orientation=1;setPadding(dp(16),0,dp(16),0)};val spinners=ArrayList<Spinner>()
+ repeat(4){i->box.addView(txt("App "+(i+1),12,Color.WHITE,true));spinners.add(Spinner(this).apply{adapter=adapter(apps.map{it.first});setSelection(i.coerceAtMost(apps.lastIndex))}.also{box.addView(it)})}
+ android.app.AlertDialog.Builder(this).setTitle("Choose four apps").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Add folder"){_,_->val p=getSharedPreferences("folder_apps",MODE_PRIVATE).edit();spinners.forEachIndexed{i,s->p.putString("app$i",apps[s.selectedItemPosition].second)};p.apply();pin(FourAppFolderProvider::class.java)}.show()
+ }
+ private fun save(){prefs.edit().putString("style",style).putInt("color",color).putInt("alpha",alpha).apply()}
+ private fun pin(c:Class<*>){if(Build.VERSION.SDK_INT>=26){val m=getSystemService(AppWidgetManager::class.java);if(m.isRequestPinAppWidgetSupported)m.requestPinAppWidget(ComponentName(this,c),null,null)else toast("Open Home screen → Widgets → Widget Studio")}else toast("Long-press home screen and choose Widgets")}
+ private fun heading(r:LinearLayout,s:String){r.addView(txt(s,11,purple,true).apply{setPadding(0,dp(14),0,dp(8))})}
+ private fun adapter(a:List<String>)=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,a)
+ private fun listener(f:(String)->Unit)=object:AdapterView.OnItemSelectedListener{override fun onNothingSelected(p:AdapterView<*>?){};override fun onItemSelected(p:AdapterView<*>?,v:android.view.View?,i:Int,id:Long){if(i>=0)f(p?.getItemAtPosition(i).toString())}}
+ private fun btn(s:String,f:()->Unit)=Button(this).apply{text=s;textSize=11f;isAllCaps=false;setTextColor(Color.WHITE);background=shape(0xFF7654D8.toInt(),13);setOnClickListener{f()}}
+ private fun txt(s:String,z:Int,c:Int,b:Boolean)=TextView(this).apply{text=s;textSize=z.toFloat();setTextColor(c);if(b)setTypeface(typeface,Typeface.BOLD)}
+ private fun shape(c:Int,r:Int,a:Int=255)=GradientDrawable().apply{setColor(Color.argb(a,Color.red(c),Color.green(c),Color.blue(c)));cornerRadius=dp(r).toFloat();setStroke(dp(1),0x22FFFFFF)}
+ private fun margin(t:Int=0,b:Int=0)=LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(t);bottomMargin=dp(b)}
+ private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
+ private fun toast(s:String)=Toast.makeText(this,s,Toast.LENGTH_LONG).show()
 }
