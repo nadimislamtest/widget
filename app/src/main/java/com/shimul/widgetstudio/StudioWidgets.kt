@@ -86,8 +86,8 @@ class PhotoWidgetProvider : AppWidgetProvider() {
         ids.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.widget_photo)
             if (uri != null) {
-                try { views.setImageViewUri(R.id.widget_photo_image, android.net.Uri.parse(uri)) }
-                catch (_: Exception) { views.setTextViewText(R.id.widget_photo_hint, "Choose a photo in Widget Studio") }
+                try { views.setImageViewUri(R.id.widget_photo_image, android.net.Uri.parse(uri)); views.setViewVisibility(R.id.widget_photo_hint, android.view.View.GONE) }
+                catch (_: Exception) { views.setTextViewText(R.id.widget_photo_hint, "Choose a photo in Widget Studio"); views.setViewVisibility(R.id.widget_photo_hint, android.view.View.VISIBLE) }
             } else {
                 views.setTextViewText(R.id.widget_photo_hint, "Choose a photo in Widget Studio")
             }
