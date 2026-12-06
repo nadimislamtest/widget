@@ -13,11 +13,13 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.widget.*
 import android.text.*
+import java.text.SimpleDateFormat
+import java.util.Locale
 class MainActivity : Activity() {
  private val bg=0xFF0B0B12.toInt(); private val panel=0xFF1C192B.toInt(); private val purple=0xFFA78BFA.toInt()
  private val prefs by lazy{getSharedPreferences("studio_settings",MODE_PRIVATE)}
  private val styles=listOf("Liquid Glass","Minimal","One UI","OxygenOS","Pixel / Material You","Nothing OS","AMOLED","Neon","Gradient","Retro")
- private val cats=listOf("All","Clock","Calendar","Weather","Battery","Photo","Quotes","Music","Productivity","Countdown","Utility")
+ private val cats=listOf("All","Clock","Calendar","Weather","Battery","Photo","Quotes","Music","Productivity","Countdown","Utility","Notes","Device")
  private var style="Liquid Glass"; private var color=0xFF7654D8.toInt(); private var bgAlpha=150; private var category="All"
  private lateinit var catalog:LinearLayout; private lateinit var count:TextView
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=bg;window.navigationBarColor=bg
@@ -57,16 +59,44 @@ class MainActivity : Activity() {
  heading(root,"ADD TO HOME SCREEN");root.addView(txt("Tap ADD beside a design, then confirm Android's pin prompt. Or long-press your home screen → Widgets → Widget Studio.",13,0xFFB9B5C9.toInt(),false))
  }
  private fun render(){if(!::catalog.isInitialized)return;catalog.removeAllViews()
- val names=listOf("Digital Clock","World Clock","Flip Clock","Analog Clock","Date & Time","Agenda","Month Grid","Week Planner","Weather Now","Forecast","UV Index","Air Quality","Battery Ring","Battery Bar","Device Info","Photo Frame","Photo Stack","Memory Tile","Daily Quote","Motivation","Text Note","Music Player","Now Playing","Focus Timer","Task List","Habit Grid","Countdown","Event Timer","Calendar Count","Quick Notes","Steps","Water Goal","System Dashboard","Minimal Date","Glass Panel","Neon Display","Retro Pixel","Material Card","Nothing Dot","One UI Panel","Oxygen Clock","iOS Standby")
- val groups=listOf("Clock","Calendar","Weather","Battery","Photo","Quotes","Music","Productivity","Countdown","Utility")
+ val names=listOf("Digital Clock","World Clock","Flip Clock","Analog Clock","Date & Time","Agenda","Month Grid","Week Planner","Weather Now","Forecast","UV Index","Air Quality","Battery Ring","Battery Bar","Device Info","Photo Frame","Photo Stack","Memory Tile","Daily Quote","Motivation","Text Note","Music Player","Now Playing","Focus Timer","Task List","Habit Grid","Countdown","Event Timer","Calendar Count","Quick Notes","Steps","Water Goal","System Dashboard","Minimal Date","Glass Panel","Neon Display","Retro Pixel","Material Card","Nothing Dot","One UI Panel","Oxygen Clock","iOS Standby","World Clock","Device Information","Quick Note","Countdown Timer")
+ val groups=listOf("Clock","Calendar","Weather","Battery","Photo","Quotes","Music","Productivity","Countdown","Utility","Notes","Device")
  val list=names.flatMapIndexed{i,n->styles.take(6).map{s->Triple("$n • $s",groups[i%groups.size],s)}}.filter{category=="All"||it.second==category}
  count.text=list.size.toString()+" designs in "+category+" • 252+ style combinations"
  list.take(36).forEach{item->val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),dp(10),dp(8),dp(10));background=shape(panel,14)}
  val col=LinearLayout(this).apply{orientation=1};col.addView(txt(item.first,13,Color.WHITE,true));col.addView(txt(item.second+" / "+item.third,10,0xFFAAA4BC.toInt(),false));row.addView(col,LinearLayout.LayoutParams(0,-2,1f))
- row.addView(btn("ADD"){save();pin(when(item.second){"Calendar"->CalendarWidgetProvider::class.java;"Battery"->BatteryWidgetProvider::class.java;"Quotes"->QuoteWidgetProvider::class.java;"Photo"->PhotoWidgetProvider::class.java;else->ClockWidgetProvider::class.java})},LinearLayout.LayoutParams(dp(72),dp(38)))
+ row.addView(btn("ADD"){addWidget(item.first,item.second)},LinearLayout.LayoutParams(dp(72),dp(38)))
  catalog.addView(row,margin(0,0).apply{bottomMargin=dp(7)})}
  }
- private fun chooseApps(){val pm=packageManager;val apps=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),PackageManager.MATCH_ALL).mapNotNull{val pkg=it.activityInfo?.packageName?:return@mapNotNull null;if(pkg==packageName)null else it.loadLabel(pm).toString() to pkg}.distinctBy{it.second}.sortedBy{it.first.lowercase()}
+
+ private fun addWidget(name:String, category:String){
+  save()
+  when {
+   name.startsWith("World Clock") -> pin(WorldClockWidgetProvider::class.java)
+   name.startsWith("Device Information") -> pin(DeviceInfoWidgetProvider::class.java)
+   name.startsWith("Quick Note") -> {
+    val field=EditText(this).apply{hint="Write a short note";setTextColor(Color.WHITE)}
+    android.app.AlertDialog.Builder(this).setTitle("Quick note").setView(field)
+     .setNegativeButton("Cancel",null).setPositiveButton("Save & add"){_,_->getSharedPreferences("studio_notes",MODE_PRIVATE).edit().putString("note",field.text.toString()).apply();pin(QuickNoteWidgetProvider::class.java)}.show()
+   }
+   name.startsWith("Countdown Timer") -> {
+    val box=LinearLayout(this).apply{orientation=1;setPadding(dp(18),0,dp(18),0)}
+    val title=EditText(this).apply{hint="Event name";setText("My event")}
+    val date=EditText(this).apply{hint="Target date (YYYY-MM-DD)";setText("2027-01-01")}
+    box.addView(title);box.addView(date)
+    android.app.AlertDialog.Builder(this).setTitle("Set countdown").setView(box)
+     .setNegativeButton("Cancel",null).setPositiveButton("Save & add"){_,_->
+      try{
+       val parsed=SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(date.text.toString())!!
+       getSharedPreferences("studio_countdown",MODE_PRIVATE).edit().putString("title",title.text.toString()).putLong("target",parsed.time).apply()
+       pin(CountdownWidgetProvider::class.java)
+      }catch(_:Exception){toast("Use date format YYYY-MM-DD")}
+     }.show()
+   }
+   else -> pin(when(category){"Calendar"->CalendarWidgetProvider::class.java;"Battery"->BatteryWidgetProvider::class.java;"Quotes"->QuoteWidgetProvider::class.java;"Photo"->PhotoWidgetProvider::class.java;else->ClockWidgetProvider::class.java})
+  }
+ }
+\n private fun chooseApps(){val pm=packageManager;val apps=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),PackageManager.MATCH_ALL).mapNotNull{val pkg=it.activityInfo?.packageName?:return@mapNotNull null;if(pkg==packageName)null else it.loadLabel(pm).toString() to pkg}.distinctBy{it.second}.sortedBy{it.first.lowercase()}
  if(apps.isEmpty()){toast("No apps found");return};val box=LinearLayout(this).apply{orientation=1;setPadding(dp(16),0,dp(16),0)};val spinners=ArrayList<Spinner>()
  repeat(4){i->box.addView(txt("App "+(i+1),12,Color.WHITE,true));spinners.add(Spinner(this).apply{adapter=adapter(apps.map{it.first});setSelection(i.coerceAtMost(apps.lastIndex))}.also{box.addView(it)})}
  android.app.AlertDialog.Builder(this).setTitle("Choose four apps").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Add folder"){_,_->val p=getSharedPreferences("folder_apps",MODE_PRIVATE).edit();spinners.forEachIndexed{i,s->p.putString("app$i",apps[s.selectedItemPosition].second)};p.apply();pin(FourAppFolderProvider::class.java)}.show()
