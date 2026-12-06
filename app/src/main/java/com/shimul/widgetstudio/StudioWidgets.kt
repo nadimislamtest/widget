@@ -336,7 +336,7 @@ class CompassWidgetProvider : AppWidgetProvider() {
 class ScreenTimeWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) {
         val ops = c.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
-        val mode = try { ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), c.packageName) } catch (_: Exception) { android.app.AppOpsManager.MODE_DENIED }
+        val mode = try { ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), c.packageName) } catch (_: Exception) { android.app.AppOpsManager.MODE_DEFAULT }
         if (mode != android.app.AppOpsManager.MODE_ALLOWED) {
             val settings = Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
             renderStudioCard(c, manager, ids, "SCREEN TIME", "Grant usage access", "Tap to open Usage Access settings", settings)
