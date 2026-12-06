@@ -96,14 +96,20 @@ class MainActivity : Activity() {
  @Deprecated("Use Activity Result API")
  override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
   super.onActivityResult(requestCode,resultCode,data)
-  if(requestCode==731 && resultCode==RESULT_OK){
-   val uri=data?.data ?: return
+  if(resultCode!=RESULT_OK)return
+  val uri=data?.data ?: return
+  if(requestCode==731){
    try{contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){}
    prefs.edit().putString("photo_uri",uri.toString()).apply()
    val manager=AppWidgetManager.getInstance(this)
    val ids=manager.getAppWidgetIds(ComponentName(this,PhotoWidgetProvider::class.java))
-   if(ids.isNotEmpty()) PhotoWidgetProvider().onUpdate(this,manager,ids)
-   pin(PhotoWidgetProvider::class.java);toast("Photo saved for your photo widget")
+   if(ids.isNotEmpty())PhotoWidgetProvider().onUpdate(this,manager,ids)
+   pin(PhotoWidgetProvider::class.java)
+   toast("Photo saved for your photo widget")
+  }else if(requestCode==732){
+   try{contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){}
+   prefs.edit().putString("contact_uri",uri.toString()).apply()
+   pin(ContactWidgetProvider::class.java)
   }
  }
 
@@ -147,6 +153,7 @@ class MainActivity : Activity() {
  override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
   super.onRequestPermissionsResult(requestCode,permissions,grantResults)
   if(requestCode==742){if(grantResults.isNotEmpty()&&grantResults[0]==PackageManager.PERMISSION_GRANTED)pin(AgendaWidgetProvider::class.java)else toast("Calendar permission is needed to show upcoming events")}
+  if(requestCode==743){if(grantResults.isNotEmpty()&&grantResults[0]==PackageManager.PERMISSION_GRANTED)pin(StepCounterWidgetProvider::class.java)else toast("Activity permission is needed for step counting")}
  }
  private fun chooseApps(){val pm=packageManager;val apps=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),PackageManager.MATCH_ALL).mapNotNull{val pkg=it.activityInfo?.packageName?:return@mapNotNull null;if(pkg==packageName)null else it.loadLabel(pm).toString() to pkg}.distinctBy{it.second}.sortedBy{it.first.lowercase()}
  if(apps.isEmpty()){toast("No apps found");return};val box=LinearLayout(this).apply{orientation=1;setPadding(dp(16),0,dp(16),0)};val spinners=ArrayList<Spinner>()
