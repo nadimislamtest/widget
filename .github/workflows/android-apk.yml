@@ -66,6 +66,21 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Fix composable icon renderer callback
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/GlassWidgetMaker/app/src/main/kotlin/com/glasswidgets/maker/Ui.kt")
+          s = p.read_text()
+          old = "icon: (String) -> androidx.compose.ui.graphics.ImageBitmap?"
+          new = "icon: @Composable (String) -> androidx.compose.ui.graphics.ImageBitmap?"
+          if old in s:
+              s = s.replace(old, new, 1)
+          elif new not in s:
+              raise SystemExit("Could not locate ReorderList icon callback signature")
+          p.write_text(s)
+          PY
+
       - name: Build APKs
         working-directory: source/GlassWidgetMaker
         run: gradle --no-daemon --stacktrace assembleDebug assembleRelease
