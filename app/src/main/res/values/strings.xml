@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Widget Studio</string>
+    <string name="widget_battery_description">A minimal battery level widget</string>
+    <string name="widget_calendar_description">A clean date and calendar widget</string>
+    <string name="widget_clock_description">An elegant iOS-inspired clock widget</string>
+    <string name="widget_photo_description">A photo memory widget for your home screen</string>
+    <string name="widget_quote_description">A daily inspiration quote widget</string>
+</resources>
