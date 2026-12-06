@@ -71,7 +71,27 @@ class MainActivity : Activity() {
  repeat(4){i->box.addView(txt("App "+(i+1),12,Color.WHITE,true));spinners.add(Spinner(this).apply{adapter=adapter(apps.map{it.first});setSelection(i.coerceAtMost(apps.lastIndex))}.also{box.addView(it)})}
  android.app.AlertDialog.Builder(this).setTitle("Choose four apps").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Add folder"){_,_->val p=getSharedPreferences("folder_apps",MODE_PRIVATE).edit();spinners.forEachIndexed{i,s->p.putString("app$i",apps[s.selectedItemPosition].second)};p.apply();pin(FourAppFolderProvider::class.java)}.show()
  }
- private fun save(){prefs.edit().putString("style",style).putInt("color",color).putInt("bgAlpha",bgAlpha).apply()}
+ private fun save(){
+  prefs.edit().putString("style",style).putInt("color",color).putInt("bgAlpha",bgAlpha).apply()
+  // Refresh only widgets that are already placed; no persistent service or polling loop.
+  val manager=AppWidgetManager.getInstance(this)
+  listOf(
+   ClockWidgetProvider::class.java, CalendarWidgetProvider::class.java,
+   BatteryWidgetProvider::class.java, QuoteWidgetProvider::class.java,
+   PhotoWidgetProvider::class.java
+  ).forEach { provider ->
+   val ids=manager.getAppWidgetIds(ComponentName(this,provider))
+   if(ids.isNotEmpty()) {
+    when(provider) {
+     ClockWidgetProvider::class.java -> ClockWidgetProvider().onUpdate(this,manager,ids)
+     CalendarWidgetProvider::class.java -> CalendarWidgetProvider().onUpdate(this,manager,ids)
+     BatteryWidgetProvider::class.java -> BatteryWidgetProvider().onUpdate(this,manager,ids)
+     QuoteWidgetProvider::class.java -> QuoteWidgetProvider().onUpdate(this,manager,ids)
+     PhotoWidgetProvider::class.java -> PhotoWidgetProvider().onUpdate(this,manager,ids)
+    }
+   }
+  }
+ }
  private fun pin(c:Class<*>){if(Build.VERSION.SDK_INT>=26){val m=getSystemService(AppWidgetManager::class.java);if(m.isRequestPinAppWidgetSupported)m.requestPinAppWidget(ComponentName(this,c),null,null)else toast("Open Home screen → Widgets → Widget Studio")}else toast("Long-press home screen and choose Widgets")}
  private fun heading(r:LinearLayout,s:String){r.addView(txt(s,11,purple,true).apply{setPadding(0,dp(14),0,dp(8))})}
  private fun adapter(a:List<String>)=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,a)
