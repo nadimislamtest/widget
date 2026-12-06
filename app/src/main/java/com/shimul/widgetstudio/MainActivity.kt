@@ -3,6 +3,7 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -49,7 +50,7 @@ class MainActivity : Activity() {
  listOf(0xFF7654D8.toInt(),0xFF1C2438.toInt(),0xFF101010.toInt(),0xFF167C70.toInt(),0xFFB34B79.toInt(),0xFF315E9E.toInt(),0xFF8A6B35.toInt(),Color.TRANSPARENT).forEach{c->cr.addView(TextView(this).apply{text=if(c==Color.TRANSPARENT)"◌" else " ";gravity=Gravity.CENTER;background=shape(if(c==Color.TRANSPARENT)0xFF383445.toInt() else c,30,255);setOnClickListener{color=c;save();preview.background=shape(color,22,bgAlpha)}},LinearLayout.LayoutParams(dp(38),dp(38)).apply{setMargins(dp(3),dp(8),dp(3),dp(8))})}
  root.addView(cr);val alabel=txt("Background transparency",12,Color.WHITE,true);root.addView(alabel)
  val seek=SeekBar(this).apply{max=255;progress=bgAlpha;setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onProgressChanged(s:SeekBar?,p:Int,u:Boolean){bgAlpha=p;alabel.text="Background transparency  •  "+(p*100/255)+"%";prefs.edit().putInt("bgAlpha",p).apply();preview.background=shape(color,22,p)};override fun onStartTrackingTouch(s:SeekBar?){};override fun onStopTrackingTouch(s:SeekBar?){}})}
- root.addView(seek);root.addView(CheckBox(this).apply{text="Fully transparent background";setTextColor(Color.WHITE);isChecked=bgAlpha==0;setOnCheckedChangeListener{_,v->bgAlpha=if(v)0 else 150;seek.progress=bgAlpha}})
+ root.addView(seek);root.addView(btn("CHOOSE PHOTO FOR PHOTO WIDGET"){choosePhoto()},margin(8,6));root.addView(CheckBox(this).apply{text="Fully transparent background";setTextColor(Color.WHITE);isChecked=bgAlpha==0;setOnCheckedChangeListener{_,v->bgAlpha=if(v)0 else 150;seek.progress=bgAlpha}})
  root.addView(btn("SAVE CUSTOMIZATION"){save();toast("Saved. Add a widget below.")},margin(10,10))
  heading(root,"WIDGET LIBRARY");count=txt("252+ style combinations",12,purple,true);root.addView(count)
  root.addView(Spinner(this).apply{adapter=adapter(cats);onItemSelectedListener=listener{category=it;render() }},margin(8,8))
@@ -69,7 +70,28 @@ class MainActivity : Activity() {
  catalog.addView(row,margin(0,0).apply{bottomMargin=dp(7)})}
  }
 
- private fun addWidget(name:String, category:String){
+
+ private fun choosePhoto(){
+  val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{
+   addCategory(Intent.CATEGORY_OPENABLE);type="image/*"
+   addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+  }
+  startActivityForResult(intent,731)
+ }
+ @Deprecated("Use Activity Result API")
+ override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+  super.onActivityResult(requestCode,resultCode,data)
+  if(requestCode==731 && resultCode==RESULT_OK){
+   val uri=data?.data ?: return
+   try{contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){}
+   prefs.edit().putString("photo_uri",uri.toString()).apply()
+   val manager=AppWidgetManager.getInstance(this)
+   val ids=manager.getAppWidgetIds(ComponentName(this,PhotoWidgetProvider::class.java))
+   if(ids.isNotEmpty()) PhotoWidgetProvider().onUpdate(this,manager,ids)
+   toast("Photo saved for your photo widget")
+  }
+ }
+\n private fun addWidget(name:String, category:String){
   save()
   when {
    name.startsWith("World Clock") -> pin(WorldClockWidgetProvider::class.java)
