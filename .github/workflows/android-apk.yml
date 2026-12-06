@@ -45,7 +45,14 @@ jobs:
           s = s.replace('android:gravity="center" android:singleLine', 'android:singleLine')
           p.write_text(s)
           PY
-          xmllint --noout source/GlassWidgetMaker/app/src/main/res/layout/widget_cell_h.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          root = Path("source/GlassWidgetMaker/app/src/main/res")
+          for xml_file in root.rglob("*.xml"):
+              ET.parse(xml_file)
+          print("All Android resource XML files are valid")
+          PY
 
       - name: Build APKs
         working-directory: source/GlassWidgetMaker
