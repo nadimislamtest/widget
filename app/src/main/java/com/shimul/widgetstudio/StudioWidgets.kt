@@ -21,35 +21,58 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import android.graphics.Color
+import android.content.res.ColorStateList
 
 abstract class BaseStudioWidget : AppWidgetProvider() {
     abstract fun content(context: Context): Triple<String, String, String>
-
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val (label, defaultTitle, subtitle) = content(context)
-        val prefs = context.getSharedPreferences("studio_settings", Context.MODE_PRIVATE)
-        val title = prefs.getString("title", "").takeUnless { it.isNullOrBlank() } ?: defaultTitle
-        val color = prefs.getInt("color", 0xFF7654D8.toInt())
-        // Use the same bgAlpha key as the customization screen.
-        val alpha = prefs.getInt("bgAlpha", 150).coerceIn(0, 255)
+        renderStudioCard(context, manager, ids, label, defaultTitle, subtitle)
+    }
+}
 
-        ids.forEach { id ->
-            val views = RemoteViews(context.packageName, R.layout.widget_card)
-            views.setTextViewText(R.id.widget_label, prefs.getString("style", "WIDGET STUDIO")!!.uppercase(Locale.getDefault()) + " / " + label)
-            views.setTextViewText(R.id.widget_title, title)
-            views.setTextViewText(R.id.widget_subtitle, subtitle)
-            views.setInt(
-                R.id.widget_root,
-                "setBackgroundColor",
-                Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
-            )
-            val openApp = Intent(context, MainActivity::class.java)
-            views.setOnClickPendingIntent(
-                R.id.widget_root,
-                PendingIntent.getActivity(context, id, openApp, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            )
-            manager.updateAppWidget(id, views)
-        }
+internal fun renderStudioCard(
+    context: Context, manager: AppWidgetManager, ids: IntArray,
+    label: String, title: String, subtitle: String, clickIntent: Intent? = null
+) {
+    val prefs = context.getSharedPreferences("studio_settings", Context.MODE_PRIVATE)
+    val style = prefs.getString("style", "Liquid Glass") ?: "Liquid Glass"
+    val custom = prefs.getString("title", "").orEmpty()
+    val shownTitle = if (custom.isBlank()) title else custom
+    val picked = prefs.getInt("color", 0xFF7654D8.toInt())
+    val alpha = prefs.getInt("bgAlpha", 150).coerceIn(0, 255)
+    val bg = when(style) {
+        "AMOLED" -> Color.BLACK
+        "Nothing OS" -> Color.rgb(12, 12, 16)
+        "Neon" -> Color.rgb(16, 8, 30)
+        "Minimal" -> Color.argb(alpha.coerceAtMost(55), Color.red(picked), Color.green(picked), Color.blue(picked))
+        else -> Color.argb(alpha, Color.red(picked), Color.green(picked), Color.blue(picked))
+    }
+    val accent = when(style) {
+        "Neon" -> 0xFF66F2FF.toInt()
+        "Retro" -> 0xFFFFD18A.toInt()
+        "Nothing OS" -> Color.WHITE
+        "AMOLED" -> Color.WHITE
+        "Pixel / Material You" -> 0xFFD0BCFF.toInt()
+        "One UI" -> 0xFFB8C7FF.toInt()
+        "OxygenOS" -> 0xFFFF8A65.toInt()
+        else -> 0xFFC4B5FD.toInt()
+    }
+    val titleSize = prefs.getInt("textSize", 30).coerceIn(18, 42).toFloat() + when(style) { "Minimal" -> -3f; "Neon" -> 2f; else -> 0f }
+    ids.forEach { id ->
+        val views = RemoteViews(context.packageName, R.layout.widget_card)
+        views.setTextViewText(R.id.widget_label, style.uppercase(Locale.getDefault()) + "  /  " + label)
+        views.setTextViewText(R.id.widget_title, shownTitle)
+        views.setTextViewText(R.id.widget_subtitle, subtitle)
+        views.setTextColor(R.id.widget_label, accent)
+        views.setTextColor(R.id.widget_title, if(style == "Neon") 0xFFFFFFFF.toInt() else Color.WHITE)
+        views.setTextColor(R.id.widget_subtitle, if(style == "AMOLED") 0xFFBDBDBD.toInt() else 0xFFD6D3E5.toInt())
+        views.setTextViewTextSize(R.id.widget_title, android.util.TypedValue.COMPLEX_UNIT_SP, titleSize)
+        if (Build.VERSION.SDK_INT >= 31) views.setColorStateList(R.id.widget_root, "setBackgroundTintList", ColorStateList.valueOf(bg)) else views.setInt(R.id.widget_root, "setBackgroundColor", bg)
+        val action = clickIntent ?: Intent(context, MainActivity::class.java)
+        val pending = PendingIntent.getActivity(context, id, action, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        views.setOnClickPendingIntent(R.id.widget_root, pending)
+        manager.updateAppWidget(id, views)
     }
 }
 
@@ -100,7 +123,10 @@ class PhotoWidgetProvider : AppWidgetProvider() {
             } else {
                 views.setTextViewText(R.id.widget_photo_hint, "Choose a photo in Widget Studio")
             }
-            views.setInt(R.id.widget_photo_root, "setBackgroundColor", prefs.getInt("color", 0xFF29233B.toInt()))
+            val color = prefs.getInt("color", 0xFF29233B.toInt())
+            val alpha = prefs.getInt("bgAlpha", 150).coerceIn(0,255)
+            val bg = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+            if (Build.VERSION.SDK_INT >= 31) views.setColorStateList(R.id.widget_photo_root, "setBackgroundTintList", ColorStateList.valueOf(bg)) else views.setInt(R.id.widget_photo_root, "setBackgroundColor", bg)
             val open = PendingIntent.getActivity(context, id, Intent(context, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             views.setOnClickPendingIntent(R.id.widget_photo_root, open)
             manager.updateAppWidget(id, views)
@@ -111,24 +137,36 @@ class PhotoWidgetProvider : AppWidgetProvider() {
 class FourAppFolderProvider : AppWidgetProvider() {
     override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) {
         val prefs = c.getSharedPreferences("folder_apps", Context.MODE_PRIVATE)
+        val settings = c.getSharedPreferences("studio_settings", Context.MODE_PRIVATE)
         ids.forEach { id ->
             val views = RemoteViews(c.packageName, R.layout.widget_folder)
             repeat(4) { index ->
                 val packageName = prefs.getString("app$index", null)
-                val info = try {
-                    if (packageName != null) c.packageManager.getApplicationInfo(packageName, 0) else null
-                } catch (_: Exception) { null }
+                val info = try { if (packageName != null) c.packageManager.getApplicationInfo(packageName, 0) else null } catch (_: Exception) { null }
                 val label = if (info != null) c.packageManager.getApplicationLabel(info).toString() else "Choose app"
-                val viewId = listOf(R.id.folder_app1, R.id.folder_app2, R.id.folder_app3, R.id.folder_app4)[index]
-                views.setTextViewText(viewId, label)
-                val launch = if (packageName != null) c.packageManager.getLaunchIntentForPackage(packageName) else null
-                if (launch != null) {
-                    views.setOnClickPendingIntent(
-                        viewId,
-                        PendingIntent.getActivity(c, id * 10 + index, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                    )
+                val textId = listOf(R.id.folder_app1, R.id.folder_app2, R.id.folder_app3, R.id.folder_app4)[index]
+                val iconId = listOf(R.id.folder_icon1, R.id.folder_icon2, R.id.folder_icon3, R.id.folder_icon4)[index]
+                views.setTextViewText(textId, label)
+                if (packageName != null) {
+                    try {
+                        val drawable = c.packageManager.getApplicationIcon(packageName)
+                        val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                        val canvas = Canvas(bitmap)
+                        drawable.setBounds(0, 0, canvas.width, canvas.height)
+                        drawable.draw(canvas)
+                        views.setImageViewBitmap(iconId, bitmap)
+                    } catch (_: Exception) {}
+                    val launch = c.packageManager.getLaunchIntentForPackage(packageName)
+                    if (launch != null) {
+                        views.setOnClickPendingIntent(textId, PendingIntent.getActivity(c, id * 10 + index, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                        views.setOnClickPendingIntent(iconId, PendingIntent.getActivity(c, id * 10 + index + 100, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                    }
                 }
             }
+            val color = settings.getInt("color", 0xFF7654D8.toInt())
+            val alpha = settings.getInt("bgAlpha", 150).coerceIn(0,255)
+            val folderBg = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+            if (Build.VERSION.SDK_INT >= 31) views.setColorStateList(R.id.folder_root, "setBackgroundTintList", ColorStateList.valueOf(folderBg)) else views.setInt(R.id.folder_root, "setBackgroundColor", folderBg)
             manager.updateAppWidget(id, views)
         }
     }
@@ -204,77 +242,168 @@ class AgendaWidgetProvider : BaseStudioWidget() {
 
 class WeatherWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val city = context.getSharedPreferences("studio_settings", Context.MODE_PRIVATE).getString("weather_city", "Narayanganj") ?: "Narayanganj"
         val prefs = context.getSharedPreferences("studio_settings", Context.MODE_PRIVATE)
-        val city = prefs.getString("weather_city", "Narayanganj") ?: "Narayanganj"
-        ids.forEach { id ->
-            val views = RemoteViews(context.packageName, R.layout.widget_card)
-            views.setTextViewText(R.id.widget_label, "WEATHER · ${city.uppercase(Locale.getDefault())}")
-            views.setTextViewText(R.id.widget_title, prefs.getString("weather_cache_temp", "Tap to refresh") ?: "Tap to refresh")
-            views.setTextViewText(R.id.widget_subtitle, prefs.getString("weather_cache_desc", "Current weather · Open-Meteo") ?: "Current weather")
-            views.setInt(R.id.widget_root, "setBackgroundColor", Color.argb(
-                prefs.getInt("bgAlpha", 150).coerceIn(0,255),
-                Color.red(prefs.getInt("color",0xFF7654D8.toInt())),
-                Color.green(prefs.getInt("color",0xFF7654D8.toInt())),
-                Color.blue(prefs.getInt("color",0xFF7654D8.toInt()))
-            ))
-            val refresh = Intent(context, WeatherWidgetProvider::class.java).setAction("com.shimul.widgetstudio.REFRESH_WEATHER")
-            views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getBroadcast(context,id,refresh,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            manager.updateAppWidget(id, views)
-        }
+        renderStudioCard(context, manager, ids, "WEATHER · ${city.uppercase(Locale.getDefault())}",
+            prefs.getString("weather_cache_temp", "Loading…") ?: "Loading…",
+            prefs.getString("weather_cache_desc", "Current conditions · Open-Meteo") ?: "Current conditions")
         refreshWeather(context, manager, ids, city)
-    }
-
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        if (intent.action == "com.shimul.widgetstudio.REFRESH_WEATHER") {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, WeatherWidgetProvider::class.java))
-            val city = context.getSharedPreferences("studio_settings", Context.MODE_PRIVATE).getString("weather_city","Narayanganj") ?: "Narayanganj"
-            refreshWeather(context, manager, ids, city)
-        }
     }
 
     private fun refreshWeather(context: Context, manager: AppWidgetManager, ids: IntArray, city: String) {
         if (ids.isEmpty()) return
+        val prefs = context.getSharedPreferences("studio_settings", Context.MODE_PRIVATE)
+        if (System.currentTimeMillis() - prefs.getLong("weather_cache_time", 0L) < 20 * 60 * 1000L) return
         Thread {
             try {
-                fun get(url: String): JSONObject {
+                fun fetch(url: String): JSONObject {
                     val connection = URL(url).openConnection() as HttpURLConnection
                     connection.connectTimeout = 6000
                     connection.readTimeout = 6000
                     connection.setRequestProperty("User-Agent", "WidgetStudio/1.0")
                     return try { JSONObject(connection.inputStream.bufferedReader().use { it.readText() }) } finally { connection.disconnect() }
                 }
-                val encoded = URLEncoder.encode(city, "UTF-8")
-                val geo = get("https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=1&language=en&format=json")
+                val geo = fetch("https://geocoding-api.open-meteo.com/v1/search?name=${URLEncoder.encode(city, "UTF-8")}&count=1&language=en&format=json")
                 val first = geo.optJSONArray("results")?.optJSONObject(0) ?: throw Exception("City not found")
-                val lat = first.getDouble("latitude")
-                val lon = first.getDouble("longitude")
-                val weather = get("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto")
+                val weather = fetch("https://api.open-meteo.com/v1/forecast?latitude=${first.getDouble("latitude")}&longitude=${first.getDouble("longitude")}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code&timezone=auto")
                 val current = weather.getJSONObject("current")
                 val temp = current.optDouble("temperature_2m", Double.NaN)
                 val feels = current.optDouble("apparent_temperature", temp)
                 val code = current.optInt("weather_code", 0)
-                val condition = when(code){0->"Clear";1,2->"Mostly clear";3->"Cloudy";45,48->"Fog";51,53,55,61,63,65,80,81,82->"Rain";71,73,75,77,85,86->"Snow";95,96,99->"Thunderstorm";else->"Current conditions"}
-                val tempText = if(temp.isNaN()) "Weather unavailable" else "${temp.toInt()}°C"
+                val condition = when(code) { 0 -> "Clear"; 1,2 -> "Mostly clear"; 3 -> "Cloudy"; 45,48 -> "Fog"; 51,53,55,61,63,65,80,81,82 -> "Rain"; 71,73,75,77,85,86 -> "Snow"; 95,96,99 -> "Thunderstorm"; else -> "Current conditions" }
+                val temperature = if(temp.isNaN()) "Weather unavailable" else "${temp.toInt()}°C"
                 val detail = "$condition · Feels ${if(feels.isNaN()) "—" else "${feels.toInt()}°C"} · Humidity ${current.optInt("relative_humidity_2m")}%"
-                val p = context.getSharedPreferences("studio_settings", Context.MODE_PRIVATE).edit()
-                    .putString("weather_cache_temp",tempText).putString("weather_cache_desc",detail).putLong("weather_cache_time",System.currentTimeMillis()).apply()
-                Handler(Looper.getMainLooper()).post { ids.forEach { id ->
-                    val views=RemoteViews(context.packageName,R.layout.widget_card)
-                    views.setTextViewText(R.id.widget_label,"WEATHER · ${city.uppercase(Locale.getDefault())}")
-                    views.setTextViewText(R.id.widget_title,tempText)
-                    views.setTextViewText(R.id.widget_subtitle,detail)
-                    val color=context.getSharedPreferences("studio_settings",Context.MODE_PRIVATE).getInt("color",0xFF7654D8.toInt())
-                    val alpha=context.getSharedPreferences("studio_settings",Context.MODE_PRIVATE).getInt("bgAlpha",150).coerceIn(0,255)
-                    views.setInt(R.id.widget_root,"setBackgroundColor",Color.argb(alpha,Color.red(color),Color.green(color),Color.blue(color)))
-                    val refresh=Intent(context,WeatherWidgetProvider::class.java).setAction("com.shimul.widgetstudio.REFRESH_WEATHER")
-                    views.setOnClickPendingIntent(R.id.widget_root,PendingIntent.getBroadcast(context,id,refresh,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-                    manager.updateAppWidget(id,views)
-                }}
+                prefs.edit().putString("weather_cache_temp", temperature).putString("weather_cache_desc", detail).putLong("weather_cache_time", System.currentTimeMillis()).apply()
+                Handler(Looper.getMainLooper()).post {
+                    renderStudioCard(context, manager, ids, "WEATHER · ${city.uppercase(Locale.getDefault())}", temperature, detail)
+                }
             } catch (_: Exception) {
-                // Keep the last successful reading visible when offline.
+                // Preserve the last successful reading when offline.
             }
         }.start()
+    }
+}
+
+class StepCounterWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) {
+        if (Build.VERSION.SDK_INT >= 29 && c.checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            renderStudioCard(c, manager, ids, "STEP COUNTER", "Permission needed", "Open Widget Studio to allow activity access")
+            return
+        }
+        val sm = c.getSystemService(Context.SENSOR_SERVICE) as android.hardware.SensorManager
+        val sensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER)
+        if (sensor == null) {
+            renderStudioCard(c, manager, ids, "STEP COUNTER", "Not supported", "This device has no step counter sensor")
+            return
+        }
+        val listener = object : android.hardware.SensorEventListener {
+            override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+            override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                val steps = event.values.firstOrNull()?.toLong() ?: 0L
+                renderStudioCard(c, manager, ids, "STEP COUNTER", steps.toString(), "Steps recorded since device reboot")
+                sm.unregisterListener(this)
+            }
+        }
+        sm.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
+    }
+}
+
+class CompassWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) {
+        val sm = c.getSystemService(Context.SENSOR_SERVICE) as android.hardware.SensorManager
+        val sensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ORIENTATION)
+        if (sensor == null) {
+            renderStudioCard(c, manager, ids, "COMPASS", "Unavailable", "Compass sensor not found")
+            return
+        }
+        val listener = object : android.hardware.SensorEventListener {
+            override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+            override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                val degree = ((event.values[0].toInt() % 360) + 360) % 360
+                val direction = when ((degree + 22) / 45 % 8) {
+                    0 -> "N"; 1 -> "NE"; 2 -> "E"; 3 -> "SE"; 4 -> "S"; 5 -> "SW"; 6 -> "W"; else -> "NW"
+                }
+                renderStudioCard(c, manager, ids, "COMPASS", "$degree° $direction", "Tap to refresh heading")
+                sm.unregisterListener(this)
+            }
+        }
+        sm.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
+    }
+}
+
+class ScreenTimeWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) {
+        val ops = c.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+        val mode = try { ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), c.packageName) } catch (_: Exception) { android.app.AppOpsManager.MODE_DENIED }
+        if (mode != android.app.AppOpsManager.MODE_ALLOWED) {
+            val settings = Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            renderStudioCard(c, manager, ids, "SCREEN TIME", "Grant usage access", "Tap to open Usage Access settings", settings)
+            return
+        }
+        try {
+            val now = System.currentTimeMillis()
+            val cal = java.util.Calendar.getInstance().apply { timeInMillis = now; set(java.util.Calendar.HOUR_OF_DAY,0); set(java.util.Calendar.MINUTE,0); set(java.util.Calendar.SECOND,0); set(java.util.Calendar.MILLISECOND,0) }
+            val stats = (c.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager)
+                .queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_DAILY, cal.timeInMillis, now)
+            val total = stats?.filter { it.packageName != c.packageName }?.sumOf { it.totalTimeInForeground } ?: 0L
+            val mins = total / 60000L
+            val text = if (mins >= 60) "${mins/60}h ${mins%60}m" else "${mins}m"
+            renderStudioCard(c, manager, ids, "SCREEN TIME · TODAY", text, "Total app usage today", Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
+        } catch (_: Exception) {
+            renderStudioCard(c, manager, ids, "SCREEN TIME", "Unavailable", "Check Usage Access permission")
+        }
+    }
+}
+
+class SearchWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) {
+        renderStudioCard(c, manager, ids, "SEARCH", "Search the web", "Tap to open Android web search", Intent(Intent.ACTION_WEB_SEARCH))
+    }
+}
+
+class QuickSettingsWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) {
+        val intent = if (Build.VERSION.SDK_INT >= 29) Intent(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY) else Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
+        renderStudioCard(c, manager, ids, "QUICK SETTINGS", "Internet controls", "Tap to open Wi-Fi and connectivity panel", intent)
+    }
+}
+
+class MusicWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC)
+        renderStudioCard(c, manager, ids, "MUSIC", "Open music player", "Tap to launch your installed music app", intent)
+    }
+}
+
+class WallpaperWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) {
+        renderStudioCard(c, manager, ids, "WALLPAPER", "Change wallpaper", "Tap to open wallpaper picker", Intent(Intent.ACTION_SET_WALLPAPER))
+    }
+}
+
+class ContactWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) {
+        val raw = c.getSharedPreferences("studio_settings", Context.MODE_PRIVATE).getString("contact_uri", null)
+        if (raw.isNullOrBlank()) {
+            renderStudioCard(c, manager, ids, "CONTACT", "Choose a contact", "Open Widget Studio to select a contact")
+            return
+        }
+        try {
+            val uri = Uri.parse(raw)
+            val cursor = c.contentResolver.query(uri, arrayOf(android.provider.ContactsContract.Contacts.DISPLAY_NAME), null, null, null)
+            val name = cursor?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Selected contact"
+            renderStudioCard(c, manager, ids, "CONTACT", name, "Tap to open contact", Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: Exception) {
+            renderStudioCard(c, manager, ids, "CONTACT", "Contact unavailable", "Select the contact again in Widget Studio")
+        }
+    }
+}
+
+class AppShortcutWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) {
+        val pkg = c.getSharedPreferences("studio_settings", Context.MODE_PRIVATE).getString("shortcut_package", null)
+        val launch = pkg?.let { c.packageManager.getLaunchIntentForPackage(it) }
+        val label = try { if (pkg != null) c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg,0)).toString() else "Choose an app" } catch (_: Exception) { "Choose an app" }
+        renderStudioCard(c, manager, ids, "APP SHORTCUT", label, "Tap to launch app", launch ?: Intent(c, MainActivity::class.java))
     }
 }

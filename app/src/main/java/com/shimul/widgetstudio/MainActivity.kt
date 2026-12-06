@@ -50,7 +50,11 @@ class MainActivity : Activity() {
  listOf(0xFF7654D8.toInt(),0xFF1C2438.toInt(),0xFF101010.toInt(),0xFF167C70.toInt(),0xFFB34B79.toInt(),0xFF315E9E.toInt(),0xFF8A6B35.toInt(),Color.TRANSPARENT).forEach{c->cr.addView(TextView(this).apply{text=if(c==Color.TRANSPARENT)"◌" else " ";gravity=Gravity.CENTER;background=shape(if(c==Color.TRANSPARENT)0xFF383445.toInt() else c,30,255);setOnClickListener{color=c;save();preview.background=shape(color,22,bgAlpha)}},LinearLayout.LayoutParams(dp(38),dp(38)).apply{setMargins(dp(3),dp(8),dp(3),dp(8))})}
  root.addView(cr);val alabel=txt("Background transparency",12,Color.WHITE,true);root.addView(alabel)
  val seek=SeekBar(this).apply{max=255;progress=bgAlpha;setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onProgressChanged(s:SeekBar?,p:Int,u:Boolean){bgAlpha=p;alabel.text="Background transparency  •  "+(p*100/255)+"%";prefs.edit().putInt("bgAlpha",p).apply();preview.background=shape(color,22,p)};override fun onStartTrackingTouch(s:SeekBar?){};override fun onStopTrackingTouch(s:SeekBar?){}})}
- root.addView(seek);root.addView(btn("CHOOSE PHOTO FOR PHOTO WIDGET"){choosePhoto()},margin(8,6));root.addView(CheckBox(this).apply{text="Fully transparent background";setTextColor(Color.WHITE);isChecked=bgAlpha==0;setOnCheckedChangeListener{_,v->bgAlpha=if(v)0 else 150;seek.progress=bgAlpha}})
+ root.addView(seek)
+ root.addView(txt("Widget text size",12,Color.WHITE,true))
+ val sizeSeek=SeekBar(this).apply{max=24;progress=(prefs.getInt("textSize",30)-18).coerceIn(0,24);setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onProgressChanged(s:SeekBar?,p:Int,u:Boolean){prefs.edit().putInt("textSize",p+18).apply()};override fun onStartTrackingTouch(s:SeekBar?){};override fun onStopTrackingTouch(s:SeekBar?){}})}
+ root.addView(sizeSeek)
+ root.addView(btn("CHOOSE PHOTO FOR PHOTO WIDGET"){choosePhoto()},margin(8,6));root.addView(CheckBox(this).apply{text="Fully transparent background";setTextColor(Color.WHITE);isChecked=bgAlpha==0;setOnCheckedChangeListener{_,v->bgAlpha=if(v)0 else 150;seek.progress=bgAlpha}})
  root.addView(btn("SAVE CUSTOMIZATION"){save();toast("Saved. Add a widget below.")},margin(10,10))
  heading(root,"WIDGET LIBRARY");count=txt("14 functional widget types × 10 styles",12,purple,true);root.addView(count)
  root.addView(Spinner(this).apply{adapter=adapter(cats);onItemSelectedListener=listener{category=it;render() }},margin(8,8))
@@ -99,7 +103,7 @@ class MainActivity : Activity() {
    val manager=AppWidgetManager.getInstance(this)
    val ids=manager.getAppWidgetIds(ComponentName(this,PhotoWidgetProvider::class.java))
    if(ids.isNotEmpty()) PhotoWidgetProvider().onUpdate(this,manager,ids)
-   toast("Photo saved for your photo widget")
+   pin(PhotoWidgetProvider::class.java);toast("Photo saved for your photo widget")
   }
  }
 
@@ -155,9 +159,9 @@ class MainActivity : Activity() {
   val manager=AppWidgetManager.getInstance(this)
   val providers=listOf(
    ClockWidgetProvider::class.java,CalendarWidgetProvider::class.java,BatteryWidgetProvider::class.java,
-   QuoteWidgetProvider::class.java,PhotoWidgetProvider::class.java,WorldClockWidgetProvider::class.java,
+   QuoteWidgetProvider::class.java,PhotoWidgetProvider::class.java,WorldClockWidgetProvider::class.java,FourAppFolderProvider::class.java,
    DeviceInfoWidgetProvider::class.java,QuickNoteWidgetProvider::class.java,CountdownWidgetProvider::class.java,
-   DateWidgetProvider::class.java,AgendaWidgetProvider::class.java,WeatherWidgetProvider::class.java
+   DateWidgetProvider::class.java,AgendaWidgetProvider::class.java,WeatherWidgetProvider::class.java,StepCounterWidgetProvider::class.java,CompassWidgetProvider::class.java,ScreenTimeWidgetProvider::class.java,SearchWidgetProvider::class.java,QuickSettingsWidgetProvider::class.java,MusicWidgetProvider::class.java,ContactWidgetProvider::class.java,AppShortcutWidgetProvider::class.java,WallpaperWidgetProvider::class.java
   )
   providers.forEach{provider->
    val ids=manager.getAppWidgetIds(ComponentName(this,provider))
