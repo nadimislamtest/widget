@@ -76,7 +76,7 @@ class MainActivity : Activity() {
    Triple("Battery Status","Battery","battery"),Triple("Device Information","Device","device"),
    Triple("Photo Frame","Photo","photo"),Triple("Daily Quote","Quotes","quote"),
    Triple("Quick Note","Notes","note"),Triple("Countdown","Countdown","countdown"),
-   Triple("Four-App Folder","Folder","folder"),Triple("Full Month Calendar","Calendar","month"),
+   Triple("Four-App Folder","Folder","folder"),
    Triple("Step Counter","Device","steps"),Triple("Compass","Device","compass"),Triple("Screen Time","Device","screen_time"),
    Triple("Web Search","Shortcuts","search"),Triple("Internet Controls","Shortcuts","quick_settings"),
    Triple("App Shortcut","Shortcuts","app_shortcut"),Triple("Wallpaper Picker","Shortcuts","wallpaper")
@@ -152,7 +152,6 @@ class MainActivity : Activity() {
      .setNegativeButton("Cancel",null).setPositiveButton("Save & add"){_,_->val city=field.text.toString().trim().ifBlank{"Narayanganj"};prefs.edit().putString("weather_city",city).apply();pin(WeatherWidgetProvider::class.java)}.show()
    }
    "Battery" -> pin(BatteryWidgetProvider::class.java)
-   "Device" -> pin(DeviceInfoWidgetProvider::class.java)
    "Photo" -> { if(prefs.getString("photo_uri",null)==null) choosePhoto(); pin(PhotoWidgetProvider::class.java) }
    "Quotes" -> pin(QuoteWidgetProvider::class.java)
    "Notes" -> {

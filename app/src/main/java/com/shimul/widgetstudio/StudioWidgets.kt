@@ -41,6 +41,7 @@ internal fun renderStudioCard(context: Context, manager: AppWidgetManager, ids: 
   val shown=if(custom.isBlank())title else custom
   val picked=prefs.getInt("widget_"+id+"_color",prefs.getInt("color",0xFF7654D8.toInt()))
   val alpha=prefs.getInt("widget_"+id+"_alpha",prefs.getInt("bgAlpha",150)).coerceIn(0,255)
+  val accentColor=Color.argb(alpha,Color.red(picked),Color.green(picked),Color.blue(picked))
   val bgRes=when(style){"AMOLED"->R.drawable.widget_card_amoled_bg;"Nothing OS"->R.drawable.widget_card_nothing_bg;"Neon"->R.drawable.widget_card_neon_bg;"Minimal"->R.drawable.widget_card_minimal_bg;"One UI"->R.drawable.widget_card_oneui_bg;"OxygenOS"->R.drawable.widget_card_oxygen_bg;"Pixel / Material You"->R.drawable.widget_card_pixel_bg;"Gradient"->R.drawable.widget_card_gradient_bg;"Retro"->R.drawable.widget_card_retro_bg;else->R.drawable.widget_card_bg}
   val accent=when(style){"Neon"->0xFF66F2FF.toInt();"Retro"->0xFFFFD18A.toInt();"Nothing OS","AMOLED"->Color.WHITE;"Pixel / Material You"->0xFFD0BCFF.toInt();"One UI"->0xFFB8C7FF.toInt();"OxygenOS"->0xFFFF8A65.toInt();else->0xFFC4B5FD.toInt()}
   val size=prefs.getInt("widget_"+id+"_size",prefs.getInt("textSize",30)).coerceIn(16,46).toFloat()
@@ -49,7 +50,7 @@ internal fun renderStudioCard(context: Context, manager: AppWidgetManager, ids: 
   v.setTextColor(R.id.widget_label,accent);v.setTextColor(R.id.widget_title,Color.WHITE);v.setTextColor(R.id.widget_subtitle,0xFFD6D3E5.toInt())
   v.setTextViewTextSize(R.id.widget_title,android.util.TypedValue.COMPLEX_UNIT_SP,size)
   v.setInt(R.id.widget_root,"setBackgroundResource",bgRes)
-  if(Build.VERSION.SDK_INT>=31)v.setColorStateList(R.id.widget_accent,"setBackgroundTintList",ColorStateList.valueOf(picked)) else v.setInt(R.id.widget_accent,"setBackgroundColor",picked)
+  if(Build.VERSION.SDK_INT>=31)v.setColorStateList(R.id.widget_accent,"setBackgroundTintList",ColorStateList.valueOf(accentColor)) else v.setInt(R.id.widget_accent,"setBackgroundColor",accentColor)
   val action=clickIntent?:Intent(context,MainActivity::class.java).putExtra("widget_id",id);action.putExtra("widget_id",id)
   v.setOnClickPendingIntent(R.id.widget_root,PendingIntent.getActivity(context,id,action,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE));manager.updateAppWidget(id,v)
  }
@@ -68,8 +69,8 @@ class CalendarWidgetProvider : BaseStudioWidget() {
   val cal=java.util.Calendar.getInstance();val month=SimpleDateFormat("MMMM yyyy",Locale.getDefault()).format(cal.time)
   val first=cal.clone() as java.util.Calendar;first.set(java.util.Calendar.DAY_OF_MONTH,1)
   val offset=(first.get(java.util.Calendar.DAY_OF_WEEK)+5)%7;val days=cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
-  val lines=StringBuilder("Mo Tu We Th Fr Sa Su\\n")
-  for(row in 0..5){for(col in 0..6){val day=row*7+col-offset+1;lines.append(if(day in 1..days)String.format(Locale.US,"%2d",day) else "  ");if(col<6)lines.append(" ")};if(row<5)lines.append("\\n")}
+  val lines=StringBuilder("Mo Tu We Th Fr Sa Su\n")
+  for(row in 0..5){for(col in 0..6){val day=row*7+col-offset+1;lines.append(if(day in 1..days)String.format(Locale.US,"%2d",day) else "  ");if(col<6)lines.append(" ")};if(row<5)lines.append("\n")}
   return Triple("FULL MONTH CALENDAR",month,lines.toString())
  }
 }
