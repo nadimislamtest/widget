@@ -18,7 +18,7 @@ abstract class BaseStudioWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val (label, defaultTitle, subtitle) = content(context)
         val prefs = context.getSharedPreferences("studio_settings", Context.MODE_PRIVATE)
-        val title = prefs.getString("title", defaultTitle).takeUnless { it.isNullOrBlank() } ?: defaultTitle
+        val title = prefs.getString("title", "").takeUnless { it.isNullOrBlank() } ?: defaultTitle
         val color = prefs.getInt("color", 0xFF7654D8.toInt())
         // Use the same bgAlpha key as the customization screen.
         val alpha = prefs.getInt("bgAlpha", 150).coerceIn(0, 255)
@@ -105,5 +105,39 @@ class FourAppFolderProvider : AppWidgetProvider() {
             }
             manager.updateAppWidget(id, views)
         }
+    }
+}
+
+class WorldClockWidgetProvider : BaseStudioWidget() {
+    override fun content(c: Context) = Triple(
+        "WORLD CLOCK · DHAKA",
+        SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date()),
+        SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date())
+    )
+}
+
+class DeviceInfoWidgetProvider : BaseStudioWidget() {
+    override fun content(c: Context) = Triple(
+        "DEVICE INFO",
+        Build.MODEL ?: "Android device",
+        "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}"
+    )
+}
+
+class QuickNoteWidgetProvider : BaseStudioWidget() {
+    override fun content(c: Context): Triple<String, String, String> {
+        val note = c.getSharedPreferences("studio_notes", Context.MODE_PRIVATE)
+            .getString("note", "Tap to add your note") ?: "Tap to add your note"
+        return Triple("QUICK NOTE", note.take(70), "Tap widget to edit")
+    }
+}
+
+class CountdownWidgetProvider : BaseStudioWidget() {
+    override fun content(c: Context): Triple<String, String, String> {
+        val prefs = c.getSharedPreferences("studio_countdown", Context.MODE_PRIVATE)
+        val title = prefs.getString("title", "New Year") ?: "New Year"
+        val target = prefs.getLong("target", 1798761600000L)
+        val days = ((target - System.currentTimeMillis()) / 86400000L).coerceAtLeast(0)
+        return Triple("COUNTDOWN", "$days days", "Until $title")
     }
 }
