@@ -81,6 +81,21 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Add five-icon glass dock layout
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/GlassWidgetMaker/app/src/main/kotlin/com/glasswidgets/maker/Model.kt")
+          s = p.read_text()
+          old = 'L4x2("4×2", 4, 2), L2x4("2×4", 2, 4), L4x3("4×3", 4, 3), L3x4("3×4", 3, 4), L4x4("4×4", 4, 4),'
+          new = 'L4x2("4×2", 4, 2), L2x4("2×4", 2, 4), L4x3("4×3", 4, 3), L3x4("3×4", 3, 4), L4x4("4×4", 4, 4), L5x1("5×1 Dock", 5, 1),'
+          if old in s:
+              s = s.replace(old, new, 1)
+          elif 'L5x1("5×1 Dock", 5, 1)' not in s:
+              raise SystemExit("Could not find FolderLayout insertion point")
+          p.write_text(s)
+          PY
+
       - name: Build APKs
         working-directory: source/GlassWidgetMaker
         run: gradle --no-daemon --stacktrace assembleDebug assembleRelease
