@@ -79,8 +79,24 @@ class QuoteWidgetProvider : BaseStudioWidget() {
     override fun content(c: Context) = Triple("DAILY THOUGHT", "Make today count.", "Small steps create big change.")
 }
 
-class PhotoWidgetProvider : BaseStudioWidget() {
-    override fun content(c: Context) = Triple("PHOTO MEMORY", "Your moment", "Open Widget Studio to personalize")
+class PhotoWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val prefs = context.getSharedPreferences("studio_settings", Context.MODE_PRIVATE)
+        val uri = prefs.getString("photo_uri", null)
+        ids.forEach { id ->
+            val views = RemoteViews(context.packageName, R.layout.widget_photo)
+            if (uri != null) {
+                try { views.setImageViewUri(R.id.widget_photo_image, android.net.Uri.parse(uri)) }
+                catch (_: Exception) { views.setTextViewText(R.id.widget_photo_hint, "Choose a photo in Widget Studio") }
+            } else {
+                views.setTextViewText(R.id.widget_photo_hint, "Choose a photo in Widget Studio")
+            }
+            views.setInt(R.id.widget_photo_root, "setBackgroundColor", prefs.getInt("color", 0xFF29233B.toInt()))
+            val open = PendingIntent.getActivity(context, id, Intent(context, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            views.setOnClickPendingIntent(R.id.widget_photo_root, open)
+            manager.updateAppWidget(id, views)
+        }
+    }
 }
 
 class FourAppFolderProvider : AppWidgetProvider() {
