@@ -21,6 +21,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.content.res.ColorStateList
 
 abstract class BaseStudioWidget : AppWidgetProvider() {
