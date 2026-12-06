@@ -20,7 +20,7 @@ class MainActivity : Activity() {
  private val bg=0xFF0B0B12.toInt(); private val panel=0xFF1C192B.toInt(); private val purple=0xFFA78BFA.toInt()
  private val prefs by lazy{getSharedPreferences("studio_settings",MODE_PRIVATE)}
  private val styles=listOf("Liquid Glass","Minimal","One UI","OxygenOS","Pixel / Material You","Nothing OS","AMOLED","Neon","Gradient","Retro")
- private val cats=listOf("All","Clock","Calendar","Weather","Battery","Photo","Quotes","Music","Productivity","Countdown","Utility","Notes","Device")
+ private val cats=listOf("All","Clock","Calendar","Agenda","Weather","Battery","Photo","Quotes","Countdown","Notes","Device","Folder")
  private var style="Liquid Glass"; private var color=0xFF7654D8.toInt(); private var bgAlpha=150; private var category="All"
  private lateinit var catalog:LinearLayout; private lateinit var count:TextView
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=bg;window.navigationBarColor=bg
@@ -32,7 +32,7 @@ class MainActivity : Activity() {
  scroll.addView(root);scroll.setOnApplyWindowInsetsListener{_,i->val t=if(Build.VERSION.SDK_INT>=30)i.getInsets(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.displayCutout()).top else i.systemWindowInsetTop
  val b=if(Build.VERSION.SDK_INT>=30)i.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom else i.systemWindowInsetBottom;root.setPadding(dp(20),dp(22)+t,dp(20),dp(30)+b);i};setContentView(scroll)
  root.addView(txt("WIDGET STUDIO  ✦",12,purple,true));root.addView(txt("Make it yours.",34,Color.WHITE,true).apply{setPadding(0,dp(8),0,dp(4))})
- root.addView(txt("200+ designs • custom styles • home-screen widgets",13,0xFFB9B5C9.toInt(),false))
+ root.addView(txt("Real home-screen widgets • 10 visual styles • low battery use",13,0xFFB9B5C9.toInt(),false))
  val preview=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(16),dp(18),dp(16));background=shape(color,22,bgAlpha)}
  preview.addView(txt("LIVE PREVIEW  /  $style",10,Color.WHITE,true))
  preview.addView(txt(prefs.getString("title","10:24")?:"10:24",34,Color.WHITE,true).apply{setPadding(0,dp(8),0,0)})
@@ -52,25 +52,36 @@ class MainActivity : Activity() {
  val seek=SeekBar(this).apply{max=255;progress=bgAlpha;setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onProgressChanged(s:SeekBar?,p:Int,u:Boolean){bgAlpha=p;alabel.text="Background transparency  •  "+(p*100/255)+"%";prefs.edit().putInt("bgAlpha",p).apply();preview.background=shape(color,22,p)};override fun onStartTrackingTouch(s:SeekBar?){};override fun onStopTrackingTouch(s:SeekBar?){}})}
  root.addView(seek);root.addView(btn("CHOOSE PHOTO FOR PHOTO WIDGET"){choosePhoto()},margin(8,6));root.addView(CheckBox(this).apply{text="Fully transparent background";setTextColor(Color.WHITE);isChecked=bgAlpha==0;setOnCheckedChangeListener{_,v->bgAlpha=if(v)0 else 150;seek.progress=bgAlpha}})
  root.addView(btn("SAVE CUSTOMIZATION"){save();toast("Saved. Add a widget below.")},margin(10,10))
- heading(root,"WIDGET LIBRARY");count=txt("252+ style combinations",12,purple,true);root.addView(count)
+ heading(root,"WIDGET LIBRARY");count=txt("14 functional widget types × 10 styles",12,purple,true);root.addView(count)
  root.addView(Spinner(this).apply{adapter=adapter(cats);onItemSelectedListener=listener{category=it;render() }},margin(8,8))
  catalog=LinearLayout(this).apply{orientation=1};root.addView(catalog);render()
  heading(root,"4-APP FOLDER");root.addView(txt("Choose four installed apps and add a compact folder widget to your home screen.",13,0xFFB9B5C9.toInt(),false))
  root.addView(btn("SET UP 4-APP FOLDER"){chooseApps()},margin(10,20))
  heading(root,"ADD TO HOME SCREEN");root.addView(txt("Tap ADD beside a design, then confirm Android's pin prompt. Or long-press your home screen → Widgets → Widget Studio.",13,0xFFB9B5C9.toInt(),false))
  }
- private fun render(){if(!::catalog.isInitialized)return;catalog.removeAllViews()
- val names=listOf("Digital Clock","World Clock","Flip Clock","Analog Clock","Date & Time","Agenda","Month Grid","Week Planner","Weather Now","Forecast","UV Index","Air Quality","Battery Ring","Battery Bar","Device Info","Photo Frame","Photo Stack","Memory Tile","Daily Quote","Motivation","Text Note","Music Player","Now Playing","Focus Timer","Task List","Habit Grid","Countdown","Event Timer","Calendar Count","Quick Notes","Steps","Water Goal","System Dashboard","Minimal Date","Glass Panel","Neon Display","Retro Pixel","Material Card","Nothing Dot","One UI Panel","Oxygen Clock","iOS Standby","World Clock","Device Information","Quick Note","Countdown Timer")
- val groups=listOf("Clock","Calendar","Weather","Battery","Photo","Quotes","Music","Productivity","Countdown","Utility","Notes","Device")
- val list=names.flatMapIndexed{i,n->styles.take(6).map{s->val group=when(n){"Quick Note"->"Notes";"Device Information"->"Device";"Countdown Timer"->"Countdown";"World Clock"->"Clock";else->groups[i%10]};Triple("$n • $s",group,s)}}.filter{category=="All"||it.second==category}
- count.text=list.size.toString()+" designs in "+category+" • 252+ style combinations"
- list.take(36).forEach{item->val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),dp(10),dp(8),dp(10));background=shape(panel,14)}
- val col=LinearLayout(this).apply{orientation=1};col.addView(txt(item.first,13,Color.WHITE,true));col.addView(txt(item.second+" / "+item.third,10,0xFFAAA4BC.toInt(),false));row.addView(col,LinearLayout.LayoutParams(0,-2,1f))
- row.addView(btn("ADD"){addWidget(item.first,item.second)},LinearLayout.LayoutParams(dp(72),dp(38)))
- catalog.addView(row,margin(0,0).apply{bottomMargin=dp(7)})}
+ private fun render(){
+  if(!::catalog.isInitialized)return
+  catalog.removeAllViews()
+  val items=listOf(
+   Triple("Digital Clock","Clock","clock"),Triple("World Clock — Dhaka","Clock","world"),
+   Triple("Date & Time","Clock","date"),Triple("Calendar","Calendar","calendar"),
+   Triple("Upcoming Agenda","Agenda","agenda"),Triple("Weather","Weather","weather"),
+   Triple("Battery Status","Battery","battery"),Triple("Device Information","Device","device"),
+   Triple("Photo Frame","Photo","photo"),Triple("Daily Quote","Quotes","quote"),
+   Triple("Quick Note","Notes","note"),Triple("Countdown","Countdown","countdown"),
+   Triple("Four-App Folder","Folder","folder")
+  ).filter{category=="All"||it.second==category}
+  count.text=items.size.toString()+" working widget types • 10 styles each"
+  items.forEach{item->
+   val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),dp(10),dp(8),dp(10));background=shape(panel,14)}
+   val col=LinearLayout(this).apply{orientation=1}
+   col.addView(txt(item.first,14,Color.WHITE,true))
+   col.addView(txt(item.second+" • "+style+" style",10,0xFFAAA4BC.toInt(),false))
+   row.addView(col,LinearLayout.LayoutParams(0,-2,1f))
+   row.addView(btn("ADD"){addWidget(item.first,item.second)},LinearLayout.LayoutParams(dp(72),dp(38)))
+   catalog.addView(row,margin(0,0).apply{bottomMargin=dp(7)})
+  }
  }
-
-
  private fun choosePhoto(){
   val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{
    addCategory(Intent.CATEGORY_OPENABLE);type="image/*"
@@ -94,32 +105,45 @@ class MainActivity : Activity() {
 
  private fun addWidget(name:String, category:String){
   save()
-  when {
-   name.startsWith("World Clock") -> pin(WorldClockWidgetProvider::class.java)
-   name.startsWith("Device Information") -> pin(DeviceInfoWidgetProvider::class.java)
-   name.startsWith("Quick Note") -> {
+  when(category){
+   "Clock" -> pin(when(name){"World Clock — Dhaka"->WorldClockWidgetProvider::class.java;"Date & Time"->DateWidgetProvider::class.java;else->ClockWidgetProvider::class.java})
+   "Calendar" -> pin(CalendarWidgetProvider::class.java)
+   "Agenda" -> {
+    if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED){
+     requestPermissions(arrayOf(android.Manifest.permission.READ_CALENDAR),742)
+    }else pin(AgendaWidgetProvider::class.java)
+   }
+   "Weather" -> {
+    val field=EditText(this).apply{hint="City (e.g. Narayanganj)";setText(prefs.getString("weather_city","Narayanganj"))}
+    android.app.AlertDialog.Builder(this).setTitle("Weather location").setMessage("Uses Open-Meteo. No location permission needed.").setView(field)
+     .setNegativeButton("Cancel",null).setPositiveButton("Save & add"){_,_->val city=field.text.toString().trim().ifBlank{"Narayanganj"};prefs.edit().putString("weather_city",city).apply();pin(WeatherWidgetProvider::class.java)}.show()
+   }
+   "Battery" -> pin(BatteryWidgetProvider::class.java)
+   "Device" -> pin(DeviceInfoWidgetProvider::class.java)
+   "Photo" -> { if(prefs.getString("photo_uri",null)==null) choosePhoto(); pin(PhotoWidgetProvider::class.java) }
+   "Quotes" -> pin(QuoteWidgetProvider::class.java)
+   "Notes" -> {
     val field=EditText(this).apply{hint="Write a short note";setTextColor(Color.WHITE)}
     android.app.AlertDialog.Builder(this).setTitle("Quick note").setView(field)
      .setNegativeButton("Cancel",null).setPositiveButton("Save & add"){_,_->getSharedPreferences("studio_notes",MODE_PRIVATE).edit().putString("note",field.text.toString()).apply();pin(QuickNoteWidgetProvider::class.java)}.show()
    }
-   name.startsWith("Countdown Timer") -> {
+   "Countdown" -> {
     val box=LinearLayout(this).apply{orientation=1;setPadding(dp(18),0,dp(18),0)}
     val title=EditText(this).apply{hint="Event name";setText("My event")}
     val date=EditText(this).apply{hint="Target date (YYYY-MM-DD)";setText("2027-01-01")}
     box.addView(title);box.addView(date)
     android.app.AlertDialog.Builder(this).setTitle("Set countdown").setView(box)
      .setNegativeButton("Cancel",null).setPositiveButton("Save & add"){_,_->
-      try{
-       val parsed=SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(date.text.toString())!!
-       getSharedPreferences("studio_countdown",MODE_PRIVATE).edit().putString("title",title.text.toString()).putLong("target",parsed.time).apply()
-       pin(CountdownWidgetProvider::class.java)
-      }catch(_:Exception){toast("Use date format YYYY-MM-DD")}
+      try{val parsed=SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(date.text.toString())!!;getSharedPreferences("studio_countdown",MODE_PRIVATE).edit().putString("title",title.text.toString()).putLong("target",parsed.time).apply();pin(CountdownWidgetProvider::class.java)}catch(_:Exception){toast("Use date format YYYY-MM-DD")}
      }.show()
    }
-   else -> pin(when(category){"Calendar"->CalendarWidgetProvider::class.java;"Battery"->BatteryWidgetProvider::class.java;"Quotes"->QuoteWidgetProvider::class.java;"Photo"->PhotoWidgetProvider::class.java;else->ClockWidgetProvider::class.java})
+   "Folder" -> chooseApps()
   }
  }
-
+ override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
+  super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+  if(requestCode==742){if(grantResults.isNotEmpty()&&grantResults[0]==PackageManager.PERMISSION_GRANTED)pin(AgendaWidgetProvider::class.java)else toast("Calendar permission is needed to show upcoming events")}
+ }
  private fun chooseApps(){val pm=packageManager;val apps=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),PackageManager.MATCH_ALL).mapNotNull{val pkg=it.activityInfo?.packageName?:return@mapNotNull null;if(pkg==packageName)null else it.loadLabel(pm).toString() to pkg}.distinctBy{it.second}.sortedBy{it.first.lowercase()}
  if(apps.isEmpty()){toast("No apps found");return};val box=LinearLayout(this).apply{orientation=1;setPadding(dp(16),0,dp(16),0)};val spinners=ArrayList<Spinner>()
  repeat(4){i->box.addView(txt("App "+(i+1),12,Color.WHITE,true));spinners.add(Spinner(this).apply{adapter=adapter(apps.map{it.first});setSelection(i.coerceAtMost(apps.lastIndex))}.also{box.addView(it)})}
@@ -127,23 +151,17 @@ class MainActivity : Activity() {
  }
  private fun save(){
   prefs.edit().putString("style",style).putInt("color",color).putInt("bgAlpha",bgAlpha).apply()
-  // Refresh only widgets that are already placed; no persistent service or polling loop.
+  // Refresh only placed widgets. No service, polling loop, or always-on process.
   val manager=AppWidgetManager.getInstance(this)
-  listOf(
-   ClockWidgetProvider::class.java, CalendarWidgetProvider::class.java,
-   BatteryWidgetProvider::class.java, QuoteWidgetProvider::class.java,
-   PhotoWidgetProvider::class.java
-  ).forEach { provider ->
+  val providers=listOf(
+   ClockWidgetProvider::class.java,CalendarWidgetProvider::class.java,BatteryWidgetProvider::class.java,
+   QuoteWidgetProvider::class.java,PhotoWidgetProvider::class.java,WorldClockWidgetProvider::class.java,
+   DeviceInfoWidgetProvider::class.java,QuickNoteWidgetProvider::class.java,CountdownWidgetProvider::class.java,
+   DateWidgetProvider::class.java,AgendaWidgetProvider::class.java,WeatherWidgetProvider::class.java
+  )
+  providers.forEach{provider->
    val ids=manager.getAppWidgetIds(ComponentName(this,provider))
-   if(ids.isNotEmpty()) {
-    when(provider) {
-     ClockWidgetProvider::class.java -> ClockWidgetProvider().onUpdate(this,manager,ids)
-     CalendarWidgetProvider::class.java -> CalendarWidgetProvider().onUpdate(this,manager,ids)
-     BatteryWidgetProvider::class.java -> BatteryWidgetProvider().onUpdate(this,manager,ids)
-     QuoteWidgetProvider::class.java -> QuoteWidgetProvider().onUpdate(this,manager,ids)
-     PhotoWidgetProvider::class.java -> PhotoWidgetProvider().onUpdate(this,manager,ids)
-    }
-   }
+   if(ids.isNotEmpty())try{provider.getDeclaredConstructor().newInstance().onUpdate(this,manager,ids)}catch(_:Exception){}
   }
  }
  private fun pin(c:Class<*>){if(Build.VERSION.SDK_INT>=26){val m=getSystemService(AppWidgetManager::class.java);if(m.isRequestPinAppWidgetSupported)m.requestPinAppWidget(ComponentName(this,c),null,null)else toast("Open Home screen → Widgets → Widget Studio")}else toast("Long-press home screen and choose Widgets")}

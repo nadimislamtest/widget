@@ -5,6 +5,15 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.ContentUris
+import android.provider.CalendarContract
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import android.os.BatteryManager
 import android.os.Build
 import android.widget.RemoteViews
@@ -156,5 +165,116 @@ class CountdownWidgetProvider : BaseStudioWidget() {
         val target = prefs.getLong("target", 1798761600000L)
         val days = ((target - System.currentTimeMillis()) / 86400000L).coerceAtLeast(0)
         return Triple("COUNTDOWN", "$days days", "Until $title")
+    }
+}
+
+class DateWidgetProvider : BaseStudioWidget() {
+    override fun content(c: Context) = Triple(
+        "DATE & TIME",
+        SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date()),
+        SimpleDateFormat("h:mm a · yyyy", Locale.getDefault()).format(Date())
+    )
+}
+
+class AgendaWidgetProvider : BaseStudioWidget() {
+    override fun content(c: Context): Triple<String, String, String> {
+        if (Build.VERSION.SDK_INT >= 23 && c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            return Triple("UPCOMING AGENDA", "Permission needed", "Open Widget Studio to grant calendar access")
+        return try {
+            val now = System.currentTimeMillis()
+            val cursor = c.contentResolver.query(
+                CalendarContract.Events.CONTENT_URI,
+                arrayOf(CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART),
+                "${CalendarContract.Events.DTSTART} >= ? AND ${CalendarContract.Events.DELETED}=0",
+                arrayOf(now.toString()),
+                CalendarContract.Events.DTSTART + " ASC"
+            )
+            cursor?.use {
+                if (it.moveToFirst()) {
+                    val title = it.getString(0) ?: "Untitled event"
+                    val time = SimpleDateFormat("EEE, d MMM · h:mm a", Locale.getDefault()).format(Date(it.getLong(1)))
+                    Triple("UPCOMING AGENDA", title.take(48), time)
+                } else Triple("UPCOMING AGENDA", "Nothing scheduled", "Your calendar is clear")
+            } ?: Triple("UPCOMING AGENDA", "No calendar found", "Add an event to your calendar")
+        } catch (_: Exception) {
+            Triple("UPCOMING AGENDA", "Calendar unavailable", "Check calendar permission")
+        }
+    }
+}
+
+class WeatherWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val prefs = context.getSharedPreferences("studio_settings", Context.MODE_PRIVATE)
+        val city = prefs.getString("weather_city", "Narayanganj") ?: "Narayanganj"
+        ids.forEach { id ->
+            val views = RemoteViews(context.packageName, R.layout.widget_card)
+            views.setTextViewText(R.id.widget_label, "WEATHER · ${city.uppercase(Locale.getDefault())}")
+            views.setTextViewText(R.id.widget_title, prefs.getString("weather_cache_temp", "Tap to refresh") ?: "Tap to refresh")
+            views.setTextViewText(R.id.widget_subtitle, prefs.getString("weather_cache_desc", "Current weather · Open-Meteo") ?: "Current weather")
+            views.setInt(R.id.widget_root, "setBackgroundColor", Color.argb(
+                prefs.getInt("bgAlpha", 150).coerceIn(0,255),
+                Color.red(prefs.getInt("color",0xFF7654D8.toInt())),
+                Color.green(prefs.getInt("color",0xFF7654D8.toInt())),
+                Color.blue(prefs.getInt("color",0xFF7654D8.toInt()))
+            ))
+            val refresh = Intent(context, WeatherWidgetProvider::class.java).setAction("com.shimul.widgetstudio.REFRESH_WEATHER")
+            views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getBroadcast(context,id,refresh,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            manager.updateAppWidget(id, views)
+        }
+        refreshWeather(context, manager, ids, city)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == "com.shimul.widgetstudio.REFRESH_WEATHER") {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, WeatherWidgetProvider::class.java))
+            val city = context.getSharedPreferences("studio_settings", Context.MODE_PRIVATE).getString("weather_city","Narayanganj") ?: "Narayanganj"
+            refreshWeather(context, manager, ids, city)
+        }
+    }
+
+    private fun refreshWeather(context: Context, manager: AppWidgetManager, ids: IntArray, city: String) {
+        if (ids.isEmpty()) return
+        Thread {
+            try {
+                fun get(url: String): JSONObject {
+                    val connection = URL(url).openConnection() as HttpURLConnection
+                    connection.connectTimeout = 6000
+                    connection.readTimeout = 6000
+                    connection.setRequestProperty("User-Agent", "WidgetStudio/1.0")
+                    return try { JSONObject(connection.inputStream.bufferedReader().use { it.readText() }) } finally { connection.disconnect() }
+                }
+                val encoded = URLEncoder.encode(city, "UTF-8")
+                val geo = get("https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=1&language=en&format=json")
+                val first = geo.optJSONArray("results")?.optJSONObject(0) ?: throw Exception("City not found")
+                val lat = first.getDouble("latitude")
+                val lon = first.getDouble("longitude")
+                val weather = get("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto")
+                val current = weather.getJSONObject("current")
+                val temp = current.optDouble("temperature_2m", Double.NaN)
+                val feels = current.optDouble("apparent_temperature", temp)
+                val code = current.optInt("weather_code", 0)
+                val condition = when(code){0->"Clear";1,2->"Mostly clear";3->"Cloudy";45,48->"Fog";51,53,55,61,63,65,80,81,82->"Rain";71,73,75,77,85,86->"Snow";95,96,99->"Thunderstorm";else->"Current conditions"}
+                val tempText = if(temp.isNaN()) "Weather unavailable" else "${temp.toInt()}°C"
+                val detail = "$condition · Feels ${if(feels.isNaN()) "—" else "${feels.toInt()}°C"} · Humidity ${current.optInt("relative_humidity_2m")}%"
+                val p = context.getSharedPreferences("studio_settings", Context.MODE_PRIVATE).edit()
+                    .putString("weather_cache_temp",tempText).putString("weather_cache_desc",detail).putLong("weather_cache_time",System.currentTimeMillis()).apply()
+                Handler(Looper.getMainLooper()).post { ids.forEach { id ->
+                    val views=RemoteViews(context.packageName,R.layout.widget_card)
+                    views.setTextViewText(R.id.widget_label,"WEATHER · ${city.uppercase(Locale.getDefault())}")
+                    views.setTextViewText(R.id.widget_title,tempText)
+                    views.setTextViewText(R.id.widget_subtitle,detail)
+                    val color=context.getSharedPreferences("studio_settings",Context.MODE_PRIVATE).getInt("color",0xFF7654D8.toInt())
+                    val alpha=context.getSharedPreferences("studio_settings",Context.MODE_PRIVATE).getInt("bgAlpha",150).coerceIn(0,255)
+                    views.setInt(R.id.widget_root,"setBackgroundColor",Color.argb(alpha,Color.red(color),Color.green(color),Color.blue(color)))
+                    val refresh=Intent(context,WeatherWidgetProvider::class.java).setAction("com.shimul.widgetstudio.REFRESH_WEATHER")
+                    views.setOnClickPendingIntent(R.id.widget_root,PendingIntent.getBroadcast(context,id,refresh,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                    manager.updateAppWidget(id,views)
+                }}
+            } catch (_: Exception) {
+                // Keep the last successful reading visible when offline.
+            }
+        }.start()
     }
 }
