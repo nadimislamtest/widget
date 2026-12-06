@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.BatteryManager
+import android.os.Build
 import android.widget.RemoteViews
 import java.text.SimpleDateFormat
 import java.util.Date
