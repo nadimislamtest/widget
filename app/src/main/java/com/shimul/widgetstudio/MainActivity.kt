@@ -91,7 +91,8 @@ class MainActivity : Activity() {
    toast("Photo saved for your photo widget")
   }
  }
-\n private fun addWidget(name:String, category:String){
+
+ private fun addWidget(name:String, category:String){
   save()
   when {
    name.startsWith("World Clock") -> pin(WorldClockWidgetProvider::class.java)
@@ -118,7 +119,8 @@ class MainActivity : Activity() {
    else -> pin(when(category){"Calendar"->CalendarWidgetProvider::class.java;"Battery"->BatteryWidgetProvider::class.java;"Quotes"->QuoteWidgetProvider::class.java;"Photo"->PhotoWidgetProvider::class.java;else->ClockWidgetProvider::class.java})
   }
  }
-\n private fun chooseApps(){val pm=packageManager;val apps=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),PackageManager.MATCH_ALL).mapNotNull{val pkg=it.activityInfo?.packageName?:return@mapNotNull null;if(pkg==packageName)null else it.loadLabel(pm).toString() to pkg}.distinctBy{it.second}.sortedBy{it.first.lowercase()}
+
+ private fun chooseApps(){val pm=packageManager;val apps=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),PackageManager.MATCH_ALL).mapNotNull{val pkg=it.activityInfo?.packageName?:return@mapNotNull null;if(pkg==packageName)null else it.loadLabel(pm).toString() to pkg}.distinctBy{it.second}.sortedBy{it.first.lowercase()}
  if(apps.isEmpty()){toast("No apps found");return};val box=LinearLayout(this).apply{orientation=1;setPadding(dp(16),0,dp(16),0)};val spinners=ArrayList<Spinner>()
  repeat(4){i->box.addView(txt("App "+(i+1),12,Color.WHITE,true));spinners.add(Spinner(this).apply{adapter=adapter(apps.map{it.first});setSelection(i.coerceAtMost(apps.lastIndex))}.also{box.addView(it)})}
  android.app.AlertDialog.Builder(this).setTitle("Choose four apps").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Add folder"){_,_->val p=getSharedPreferences("folder_apps",MODE_PRIVATE).edit();spinners.forEachIndexed{i,s->p.putString("app$i",apps[s.selectedItemPosition].second)};p.apply();pin(FourAppFolderProvider::class.java)}.show()
