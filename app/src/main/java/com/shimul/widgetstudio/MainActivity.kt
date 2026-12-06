@@ -20,7 +20,7 @@ class MainActivity : Activity() {
  private val bg=0xFF0B0B12.toInt(); private val panel=0xFF1C192B.toInt(); private val purple=0xFFA78BFA.toInt()
  private val prefs by lazy{getSharedPreferences("studio_settings",MODE_PRIVATE)}
  private val styles=listOf("Liquid Glass","Minimal","One UI","OxygenOS","Pixel / Material You","Nothing OS","AMOLED","Neon","Gradient","Retro")
- private val cats=listOf("All","Clock","Calendar","Agenda","Weather","Battery","Photo","Quotes","Countdown","Notes","Device","Folder")
+ private val cats=listOf("All","Clock","Calendar","Agenda","Weather","Battery","Photo","Quotes","Countdown","Notes","Device","Shortcuts","Folder")
  private var style="Liquid Glass"; private var color=0xFF7654D8.toInt(); private var bgAlpha=150; private var category="All"; private var searchQuery=""
  private lateinit var catalog:LinearLayout; private lateinit var count:TextView
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=bg;window.navigationBarColor=bg
@@ -32,7 +32,7 @@ class MainActivity : Activity() {
  scroll.addView(root);scroll.setOnApplyWindowInsetsListener{_,i->val t=if(Build.VERSION.SDK_INT>=30)i.getInsets(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.displayCutout()).top else i.systemWindowInsetTop
  val b=if(Build.VERSION.SDK_INT>=30)i.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom else i.systemWindowInsetBottom;root.setPadding(dp(20),dp(22)+t,dp(20),dp(30)+b);i};setContentView(scroll)
  root.addView(txt("WIDGET STUDIO  ✦",12,purple,true));root.addView(txt("Make it yours.",34,Color.WHITE,true).apply{setPadding(0,dp(8),0,dp(4))})
- root.addView(txt("Real home-screen widgets • 10 visual styles • low battery use",13,0xFFB9B5C9.toInt(),false))
+ root.addView(txt("20+ functional widgets • 10 visual styles • battery-conscious updates",13,0xFFB9B5C9.toInt(),false))
  val preview=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(16),dp(18),dp(16));background=shape(color,22,bgAlpha)}
  preview.addView(txt("LIVE PREVIEW  /  $style",10,Color.WHITE,true))
  preview.addView(txt(prefs.getString("title","10:24")?:"10:24",34,Color.WHITE,true).apply{setPadding(0,dp(8),0,0)})
@@ -64,6 +64,7 @@ class MainActivity : Activity() {
  heading(root,"4-APP FOLDER");root.addView(txt("Choose four installed apps and add a compact folder widget to your home screen.",13,0xFFB9B5C9.toInt(),false))
  root.addView(btn("SET UP 4-APP FOLDER"){chooseApps()},margin(10,20))
  heading(root,"ADD TO HOME SCREEN");root.addView(txt("Tap ADD beside a design, then confirm Android's pin prompt. Or long-press your home screen → Widgets → Widget Studio.",13,0xFFB9B5C9.toInt(),false))
+ heading(root,"LOCK SCREEN COMPATIBILITY");root.addView(txt("Lock-screen app widgets are controlled by Android and the device maker. Standard Android 5+ app widgets are home-screen widgets; lock-screen placement is not universally available to third-party apps.",12,0xFFAAA4BC.toInt(),false))
  }
  private fun render(){
   if(!::catalog.isInitialized)return
@@ -75,9 +76,12 @@ class MainActivity : Activity() {
    Triple("Battery Status","Battery","battery"),Triple("Device Information","Device","device"),
    Triple("Photo Frame","Photo","photo"),Triple("Daily Quote","Quotes","quote"),
    Triple("Quick Note","Notes","note"),Triple("Countdown","Countdown","countdown"),
-   Triple("Four-App Folder","Folder","folder"),Triple("Full Month Calendar","Calendar","month")
+   Triple("Four-App Folder","Folder","folder"),Triple("Full Month Calendar","Calendar","month"),
+   Triple("Step Counter","Device","steps"),Triple("Compass","Device","compass"),Triple("Screen Time","Device","screen_time"),
+   Triple("Web Search","Shortcuts","search"),Triple("Internet Controls","Shortcuts","quick_settings"),
+   Triple("App Shortcut","Shortcuts","app_shortcut"),Triple("Wallpaper Picker","Shortcuts","wallpaper")
   ).filter{(category=="All"||it.second==category)&&(searchQuery.isBlank()||it.first.contains(searchQuery,true)||it.second.contains(searchQuery,true))}
-  count.text=items.size.toString()+" working widget types • 10 styles each"
+  count.text=items.size.toString()+" functional widget designs • 10 visual styles"
   items.forEach{item->
    val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),dp(10),dp(8),dp(10));background=shape(panel,14)}
    val col=LinearLayout(this).apply{orientation=1}
@@ -167,6 +171,18 @@ class MainActivity : Activity() {
      }.show()
    }
    "Folder" -> chooseApps()
+   "Shortcuts" -> when(name){
+    "Web Search" -> pin(SearchWidgetProvider::class.java)
+    "Internet Controls" -> pin(QuickSettingsWidgetProvider::class.java)
+    "App Shortcut" -> chooseSingleApp()
+    "Wallpaper Picker" -> pin(WallpaperWidgetProvider::class.java)
+   }
+   "Device" -> when(name){
+    "Step Counter" -> if(Build.VERSION.SDK_INT>=29 && checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION)!=PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(android.Manifest.permission.ACTIVITY_RECOGNITION),743) else pin(StepCounterWidgetProvider::class.java)
+    "Compass" -> pin(CompassWidgetProvider::class.java)
+    "Screen Time" -> pin(ScreenTimeWidgetProvider::class.java)
+    else -> pin(DeviceInfoWidgetProvider::class.java)
+   }
   }
  }
  override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
@@ -174,6 +190,20 @@ class MainActivity : Activity() {
   if(requestCode==742){if(grantResults.isNotEmpty()&&grantResults[0]==PackageManager.PERMISSION_GRANTED)pin(AgendaWidgetProvider::class.java)else toast("Calendar permission is needed to show upcoming events")}
   if(requestCode==743){if(grantResults.isNotEmpty()&&grantResults[0]==PackageManager.PERMISSION_GRANTED)pin(StepCounterWidgetProvider::class.java)else toast("Activity permission is needed for step counting")}
  }
+
+ private fun chooseSingleApp(){
+  val pm=packageManager
+  val apps=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),PackageManager.MATCH_ALL)
+   .mapNotNull{val pkg=it.activityInfo?.packageName?:return@mapNotNull null;if(pkg==packageName)null else it.loadLabel(pm).toString() to pkg}
+   .distinctBy{it.second}.sortedBy{it.first.lowercase()}
+  if(apps.isEmpty()){toast("No apps found");return}
+  android.app.AlertDialog.Builder(this).setTitle("Choose an app shortcut")
+   .setItems(apps.map{it.first}.toTypedArray()){_,which->
+    prefs.edit().putString("shortcut_package",apps[which].second).apply()
+    pin(AppShortcutWidgetProvider::class.java)
+   }.setNegativeButton("Cancel",null).show()
+ }
+
  private fun chooseApps(){val pm=packageManager;val apps=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),PackageManager.MATCH_ALL).mapNotNull{val pkg=it.activityInfo?.packageName?:return@mapNotNull null;if(pkg==packageName)null else it.loadLabel(pm).toString() to pkg}.distinctBy{it.second}.sortedBy{it.first.lowercase()}
  if(apps.isEmpty()){toast("No apps found");return};val box=LinearLayout(this).apply{orientation=1;setPadding(dp(16),0,dp(16),0)};val spinners=ArrayList<Spinner>()
  repeat(4){i->box.addView(txt("App "+(i+1),12,Color.WHITE,true));spinners.add(Spinner(this).apply{adapter=adapter(apps.map{it.first});setSelection(i.coerceAtMost(apps.lastIndex))}.also{box.addView(it)})}

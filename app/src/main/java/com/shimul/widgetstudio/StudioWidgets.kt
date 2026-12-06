@@ -41,14 +41,15 @@ internal fun renderStudioCard(context: Context, manager: AppWidgetManager, ids: 
   val shown=if(custom.isBlank())title else custom
   val picked=prefs.getInt("widget_"+id+"_color",prefs.getInt("color",0xFF7654D8.toInt()))
   val alpha=prefs.getInt("widget_"+id+"_alpha",prefs.getInt("bgAlpha",150)).coerceIn(0,255)
-  val bg=when(style){"AMOLED"->Color.BLACK;"Nothing OS"->Color.rgb(12,12,16);"Neon"->Color.rgb(16,8,30);"Minimal"->Color.argb(alpha.coerceAtMost(55),Color.red(picked),Color.green(picked),Color.blue(picked));else->Color.argb(alpha,Color.red(picked),Color.green(picked),Color.blue(picked))}
+  val bgRes=when(style){"AMOLED"->R.drawable.widget_card_amoled_bg;"Nothing OS"->R.drawable.widget_card_nothing_bg;"Neon"->R.drawable.widget_card_neon_bg;"Minimal"->R.drawable.widget_card_minimal_bg;"One UI"->R.drawable.widget_card_oneui_bg;"OxygenOS"->R.drawable.widget_card_oxygen_bg;"Pixel / Material You"->R.drawable.widget_card_pixel_bg;"Gradient"->R.drawable.widget_card_gradient_bg;"Retro"->R.drawable.widget_card_retro_bg;else->R.drawable.widget_card_bg}
   val accent=when(style){"Neon"->0xFF66F2FF.toInt();"Retro"->0xFFFFD18A.toInt();"Nothing OS","AMOLED"->Color.WHITE;"Pixel / Material You"->0xFFD0BCFF.toInt();"One UI"->0xFFB8C7FF.toInt();"OxygenOS"->0xFFFF8A65.toInt();else->0xFFC4B5FD.toInt()}
   val size=prefs.getInt("widget_"+id+"_size",prefs.getInt("textSize",30)).coerceIn(16,46).toFloat()
   val v=RemoteViews(context.packageName,R.layout.widget_card)
   v.setTextViewText(R.id.widget_label,style.uppercase(Locale.getDefault())+" / "+label);v.setTextViewText(R.id.widget_title,shown);v.setTextViewText(R.id.widget_subtitle,subtitle)
   v.setTextColor(R.id.widget_label,accent);v.setTextColor(R.id.widget_title,Color.WHITE);v.setTextColor(R.id.widget_subtitle,0xFFD6D3E5.toInt())
   v.setTextViewTextSize(R.id.widget_title,android.util.TypedValue.COMPLEX_UNIT_SP,size)
-  if(Build.VERSION.SDK_INT>=31)v.setColorStateList(R.id.widget_root,"setBackgroundTintList",ColorStateList.valueOf(bg)) else v.setInt(R.id.widget_root,"setBackgroundColor",bg)
+  v.setInt(R.id.widget_root,"setBackgroundResource",bgRes)
+  if(Build.VERSION.SDK_INT>=31)v.setColorStateList(R.id.widget_accent,"setBackgroundTintList",ColorStateList.valueOf(picked)) else v.setInt(R.id.widget_accent,"setBackgroundColor",picked)
   val action=clickIntent?:Intent(context,MainActivity::class.java).putExtra("widget_id",id);action.putExtra("widget_id",id)
   v.setOnClickPendingIntent(R.id.widget_root,PendingIntent.getActivity(context,id,action,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE));manager.updateAppWidget(id,v)
  }
