@@ -25,9 +25,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses || true
-
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -38,6 +35,17 @@ jobs:
           unzip -q GlassWidgetMaker.zip -d source
           test -f source/GlassWidgetMaker/settings.gradle.kts
           test -f source/GlassWidgetMaker/app/build.gradle.kts
+
+      - name: Fix duplicate XML gravity attributes
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/GlassWidgetMaker/app/src/main/res/layout/widget_cell_h.xml")
+          s = p.read_text()
+          s = s.replace('android:gravity="center" android:singleLine', 'android:singleLine')
+          p.write_text(s)
+          PY
+          xmllint --noout source/GlassWidgetMaker/app/src/main/res/layout/widget_cell_h.xml
 
       - name: Build APKs
         working-directory: source/GlassWidgetMaker
