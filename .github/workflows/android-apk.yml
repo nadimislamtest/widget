@@ -62,7 +62,7 @@ jobs:
           s = p.read_text()
           imp = "import androidx.compose.foundation.interaction.MutableInteractionSource"
           if imp not in s:
-              s = s.replace("import androidx.compose.foundation.*\\n", "import androidx.compose.foundation.*\\n" + imp + "\\n", 1)
+              s = s.replace("import androidx.compose.foundation.*\n", "import androidx.compose.foundation.*\n" + imp + "\n", 1)
           p.write_text(s)
           PY
 
