@@ -1,1 +1,0 @@
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><gradient android:angle="270" android:startColor="#FF4A3728" android:endColor="#FF201C18"/><corners android:radius="22dp"/><stroke android:width="1dp" android:color="#77FFD18A"/></shape>
