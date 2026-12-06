@@ -33,49 +33,25 @@ abstract class BaseStudioWidget : AppWidgetProvider() {
     }
 }
 
-internal fun renderStudioCard(
-    context: Context, manager: AppWidgetManager, ids: IntArray,
-    label: String, title: String, subtitle: String, clickIntent: Intent? = null
-) {
-    val prefs = context.getSharedPreferences("studio_settings", Context.MODE_PRIVATE)
-    val style = prefs.getString("style", "Liquid Glass") ?: "Liquid Glass"
-    val custom = prefs.getString("title", "").orEmpty()
-    val shownTitle = if (custom.isBlank()) title else custom
-    val picked = prefs.getInt("color", 0xFF7654D8.toInt())
-    val alpha = prefs.getInt("bgAlpha", 150).coerceIn(0, 255)
-    val bg = when(style) {
-        "AMOLED" -> Color.BLACK
-        "Nothing OS" -> Color.rgb(12, 12, 16)
-        "Neon" -> Color.rgb(16, 8, 30)
-        "Minimal" -> Color.argb(alpha.coerceAtMost(55), Color.red(picked), Color.green(picked), Color.blue(picked))
-        else -> Color.argb(alpha, Color.red(picked), Color.green(picked), Color.blue(picked))
-    }
-    val accent = when(style) {
-        "Neon" -> 0xFF66F2FF.toInt()
-        "Retro" -> 0xFFFFD18A.toInt()
-        "Nothing OS" -> Color.WHITE
-        "AMOLED" -> Color.WHITE
-        "Pixel / Material You" -> 0xFFD0BCFF.toInt()
-        "One UI" -> 0xFFB8C7FF.toInt()
-        "OxygenOS" -> 0xFFFF8A65.toInt()
-        else -> 0xFFC4B5FD.toInt()
-    }
-    val titleSize = prefs.getInt("textSize", 30).coerceIn(18, 42).toFloat() + when(style) { "Minimal" -> -3f; "Neon" -> 2f; else -> 0f }
-    ids.forEach { id ->
-        val views = RemoteViews(context.packageName, R.layout.widget_card)
-        views.setTextViewText(R.id.widget_label, style.uppercase(Locale.getDefault()) + "  /  " + label)
-        views.setTextViewText(R.id.widget_title, shownTitle)
-        views.setTextViewText(R.id.widget_subtitle, subtitle)
-        views.setTextColor(R.id.widget_label, accent)
-        views.setTextColor(R.id.widget_title, if(style == "Neon") 0xFFFFFFFF.toInt() else Color.WHITE)
-        views.setTextColor(R.id.widget_subtitle, if(style == "AMOLED") 0xFFBDBDBD.toInt() else 0xFFD6D3E5.toInt())
-        views.setTextViewTextSize(R.id.widget_title, android.util.TypedValue.COMPLEX_UNIT_SP, titleSize)
-        if (Build.VERSION.SDK_INT >= 31) views.setColorStateList(R.id.widget_root, "setBackgroundTintList", ColorStateList.valueOf(bg)) else views.setInt(R.id.widget_root, "setBackgroundColor", bg)
-        val action = clickIntent ?: Intent(context, MainActivity::class.java)
-        val pending = PendingIntent.getActivity(context, id, action, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        views.setOnClickPendingIntent(R.id.widget_root, pending)
-        manager.updateAppWidget(id, views)
-    }
+internal fun renderStudioCard(context: Context, manager: AppWidgetManager, ids: IntArray, label: String, title: String, subtitle: String, clickIntent: Intent? = null) {
+ val prefs=context.getSharedPreferences("studio_settings",Context.MODE_PRIVATE)
+ ids.forEach{id->
+  val style=prefs.getString("widget_"+id+"_style",null)?: (prefs.getString("style","Liquid Glass")?:"Liquid Glass")
+  val custom=prefs.getString("widget_"+id+"_title",null)?:prefs.getString("title","").orEmpty()
+  val shown=if(custom.isBlank())title else custom
+  val picked=prefs.getInt("widget_"+id+"_color",prefs.getInt("color",0xFF7654D8.toInt()))
+  val alpha=prefs.getInt("widget_"+id+"_alpha",prefs.getInt("bgAlpha",150)).coerceIn(0,255)
+  val bg=when(style){"AMOLED"->Color.BLACK;"Nothing OS"->Color.rgb(12,12,16);"Neon"->Color.rgb(16,8,30);"Minimal"->Color.argb(alpha.coerceAtMost(55),Color.red(picked),Color.green(picked),Color.blue(picked));else->Color.argb(alpha,Color.red(picked),Color.green(picked),Color.blue(picked))}
+  val accent=when(style){"Neon"->0xFF66F2FF.toInt();"Retro"->0xFFFFD18A.toInt();"Nothing OS","AMOLED"->Color.WHITE;"Pixel / Material You"->0xFFD0BCFF.toInt();"One UI"->0xFFB8C7FF.toInt();"OxygenOS"->0xFFFF8A65.toInt();else->0xFFC4B5FD.toInt()}
+  val size=prefs.getInt("widget_"+id+"_size",prefs.getInt("textSize",30)).coerceIn(16,46).toFloat()
+  val v=RemoteViews(context.packageName,R.layout.widget_card)
+  v.setTextViewText(R.id.widget_label,style.uppercase(Locale.getDefault())+" / "+label);v.setTextViewText(R.id.widget_title,shown);v.setTextViewText(R.id.widget_subtitle,subtitle)
+  v.setTextColor(R.id.widget_label,accent);v.setTextColor(R.id.widget_title,Color.WHITE);v.setTextColor(R.id.widget_subtitle,0xFFD6D3E5.toInt())
+  v.setTextViewTextSize(R.id.widget_title,android.util.TypedValue.COMPLEX_UNIT_SP,size)
+  if(Build.VERSION.SDK_INT>=31)v.setColorStateList(R.id.widget_root,"setBackgroundTintList",ColorStateList.valueOf(bg)) else v.setInt(R.id.widget_root,"setBackgroundColor",bg)
+  val action=clickIntent?:Intent(context,MainActivity::class.java).putExtra("widget_id",id);action.putExtra("widget_id",id)
+  v.setOnClickPendingIntent(R.id.widget_root,PendingIntent.getActivity(context,id,action,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE));manager.updateAppWidget(id,v)
+ }
 }
 
 class ClockWidgetProvider : BaseStudioWidget() {
@@ -87,11 +63,14 @@ class ClockWidgetProvider : BaseStudioWidget() {
 }
 
 class CalendarWidgetProvider : BaseStudioWidget() {
-    override fun content(c: Context) = Triple(
-        "CALENDAR",
-        SimpleDateFormat("EEEE", Locale.getDefault()).format(Date()),
-        SimpleDateFormat("d MMMM yyyy", Locale.getDefault()).format(Date())
-    )
+ override fun content(c:Context):Triple<String,String,String>{
+  val cal=java.util.Calendar.getInstance();val month=SimpleDateFormat("MMMM yyyy",Locale.getDefault()).format(cal.time)
+  val first=cal.clone() as java.util.Calendar;first.set(java.util.Calendar.DAY_OF_MONTH,1)
+  val offset=(first.get(java.util.Calendar.DAY_OF_WEEK)+5)%7;val days=cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+  val lines=StringBuilder("Mo Tu We Th Fr Sa Su\\n")
+  for(row in 0..5){for(col in 0..6){val day=row*7+col-offset+1;lines.append(if(day in 1..days)String.format(Locale.US,"%2d",day) else "  ");if(col<6)lines.append(" ")};if(row<5)lines.append("\\n")}
+  return Triple("FULL MONTH CALENDAR",month,lines.toString())
+ }
 }
 
 class BatteryWidgetProvider : BaseStudioWidget() {

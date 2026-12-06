@@ -21,11 +21,11 @@ class MainActivity : Activity() {
  private val prefs by lazy{getSharedPreferences("studio_settings",MODE_PRIVATE)}
  private val styles=listOf("Liquid Glass","Minimal","One UI","OxygenOS","Pixel / Material You","Nothing OS","AMOLED","Neon","Gradient","Retro")
  private val cats=listOf("All","Clock","Calendar","Agenda","Weather","Battery","Photo","Quotes","Countdown","Notes","Device","Folder")
- private var style="Liquid Glass"; private var color=0xFF7654D8.toInt(); private var bgAlpha=150; private var category="All"
+ private var style="Liquid Glass"; private var color=0xFF7654D8.toInt(); private var bgAlpha=150; private var category="All"; private var searchQuery=""
  private lateinit var catalog:LinearLayout; private lateinit var count:TextView
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=bg;window.navigationBarColor=bg
  if(Build.VERSION.SDK_INT>=28)window.attributes=window.attributes.apply{layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER}
- style=prefs.getString("style",style)?:style;color=prefs.getInt("color",color);bgAlpha=prefs.getInt("bgAlpha",bgAlpha);build()}
+ style=prefs.getString("style",style)?:style;color=prefs.getInt("color",color);bgAlpha=prefs.getInt("bgAlpha",bgAlpha);build();val wid=intent.getIntExtra("widget_id",AppWidgetManager.INVALID_APPWIDGET_ID);if(wid!=AppWidgetManager.INVALID_APPWIDGET_ID)showWidgetEditor(wid)}
  private fun build(){
  val scroll=ScrollView(this).apply{setBackgroundColor(bg);isFillViewport=true}
  val root=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(22),dp(20),dp(30))}
@@ -58,6 +58,8 @@ class MainActivity : Activity() {
  root.addView(btn("SAVE CUSTOMIZATION"){save();toast("Saved. Add a widget below.")},margin(10,10))
  heading(root,"WIDGET LIBRARY");count=txt("14 functional widget types × 10 styles",12,purple,true);root.addView(count)
  root.addView(Spinner(this).apply{adapter=adapter(cats);onItemSelectedListener=listener{category=it;render() }},margin(8,8))
+ val search=EditText(this).apply{hint="Search widgets…";setSingleLine();setTextColor(Color.WHITE);setHintTextColor(0xFF888398.toInt());background=shape(panel,14);setPadding(dp(12),0,dp(12),0);addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,st:Int,c:Int,a:Int){};override fun onTextChanged(s:CharSequence?,st:Int,b:Int,c:Int){searchQuery=s?.toString().orEmpty();render()};override fun afterTextChanged(e:Editable?){} })}
+ root.addView(search,LinearLayout.LayoutParams(-1,dp(48)).apply{bottomMargin=dp(8)})
  catalog=LinearLayout(this).apply{orientation=1};root.addView(catalog);render()
  heading(root,"4-APP FOLDER");root.addView(txt("Choose four installed apps and add a compact folder widget to your home screen.",13,0xFFB9B5C9.toInt(),false))
  root.addView(btn("SET UP 4-APP FOLDER"){chooseApps()},margin(10,20))
@@ -73,8 +75,8 @@ class MainActivity : Activity() {
    Triple("Battery Status","Battery","battery"),Triple("Device Information","Device","device"),
    Triple("Photo Frame","Photo","photo"),Triple("Daily Quote","Quotes","quote"),
    Triple("Quick Note","Notes","note"),Triple("Countdown","Countdown","countdown"),
-   Triple("Four-App Folder","Folder","folder")
-  ).filter{category=="All"||it.second==category}
+   Triple("Four-App Folder","Folder","folder"),Triple("Full Month Calendar","Calendar","month")
+  ).filter{(category=="All"||it.second==category)&&(searchQuery.isBlank()||it.first.contains(searchQuery,true)||it.second.contains(searchQuery,true))}
   count.text=items.size.toString()+" working widget types • 10 styles each"
   items.forEach{item->
    val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(12),dp(10),dp(8),dp(10));background=shape(panel,14)}
@@ -86,6 +88,23 @@ class MainActivity : Activity() {
    catalog.addView(row,margin(0,0).apply{bottomMargin=dp(7)})
   }
  }
+ 
+ private fun showWidgetEditor(widgetId:Int){
+  val box=LinearLayout(this).apply{orientation=1;setPadding(dp(18),0,dp(18),0)}
+  val stylePick=Spinner(this).apply{adapter=adapter(styles)}
+  val oldStyle=prefs.getString("widget_"+widgetId+"_style",style)?:style
+  stylePick.setSelection(styles.indexOf(oldStyle).coerceAtLeast(0))
+  val title=EditText(this).apply{hint="Widget title (blank = default)";setText(prefs.getString("widget_"+widgetId+"_title","")?:"")}
+  val palette=listOf("Purple","Blue","Teal","Rose","Amber","White","Black")
+  val paletteColors=listOf(0xFF7654D8.toInt(),0xFF315E9E.toInt(),0xFF167C70.toInt(),0xFFB34B79.toInt(),0xFF8A6B35.toInt(),0xFFFFFFFF.toInt(),0xFF101010.toInt())
+  val colorPick=Spinner(this).apply{adapter=adapter(palette);setSelection(paletteColors.indexOf(prefs.getInt("widget_"+widgetId+"_color",prefs.getInt("color",0xFF7654D8.toInt()))).coerceAtLeast(0))}
+  val alpha=SeekBar(this).apply{max=255;progress=prefs.getInt("widget_"+widgetId+"_alpha",bgAlpha)}
+  val size=SeekBar(this).apply{max=30;progress=(prefs.getInt("widget_"+widgetId+"_size",30)-16).coerceIn(0,30)}
+  box.addView(txt("Style",12,Color.WHITE,true));box.addView(stylePick);box.addView(txt("Custom title",12,Color.WHITE,true));box.addView(title);box.addView(txt("Background color",12,Color.WHITE,true));box.addView(colorPick);box.addView(txt("Background opacity",12,Color.WHITE,true));box.addView(alpha);box.addView(txt("Text size",12,Color.WHITE,true));box.addView(size)
+  android.app.AlertDialog.Builder(this).setTitle("Customize this widget").setView(box).setNegativeButton("Cancel",null).setNeutralButton("Reset"){_,_->prefs.edit().remove("widget_"+widgetId+"_style").remove("widget_"+widgetId+"_title").remove("widget_"+widgetId+"_alpha").remove("widget_"+widgetId+"_size").remove("widget_"+widgetId+"_color").apply();refreshWidget(widgetId)}.setPositiveButton("Save"){_,_->prefs.edit().putString("widget_"+widgetId+"_style",stylePick.selectedItem.toString()).putString("widget_"+widgetId+"_title",title.text.toString()).putInt("widget_"+widgetId+"_alpha",alpha.progress).putInt("widget_"+widgetId+"_size",size.progress+16).putInt("widget_"+widgetId+"_color",paletteColors[colorPick.selectedItemPosition]).apply();refreshWidget(widgetId)}.show()
+ }
+ private fun refreshWidget(id:Int){val info=AppWidgetManager.getInstance(this).getAppWidgetInfo(id)?:return;sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(info.provider).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS,intArrayOf(id)))}
+
  private fun choosePhoto(){
   val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{
    addCategory(Intent.CATEGORY_OPENABLE);type="image/*"
