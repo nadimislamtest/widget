@@ -54,6 +54,18 @@ jobs:
           print("All Android resource XML files are valid")
           PY
 
+      - name: Fix missing Compose interaction import
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/GlassWidgetMaker/app/src/main/kotlin/com/glasswidgets/maker/Ui.kt")
+          s = p.read_text()
+          imp = "import androidx.compose.foundation.interaction.MutableInteractionSource"
+          if imp not in s:
+              s = s.replace("import androidx.compose.foundation.*\\n", "import androidx.compose.foundation.*\\n" + imp + "\\n", 1)
+          p.write_text(s)
+          PY
+
       - name: Build APKs
         working-directory: source/GlassWidgetMaker
         run: gradle --no-daemon --stacktrace assembleDebug assembleRelease
