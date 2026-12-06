@@ -18,11 +18,11 @@ class MainActivity : Activity() {
  private val prefs by lazy{getSharedPreferences("studio_settings",MODE_PRIVATE)}
  private val styles=listOf("Liquid Glass","Minimal","One UI","OxygenOS","Pixel / Material You","Nothing OS","AMOLED","Neon","Gradient","Retro")
  private val cats=listOf("All","Clock","Calendar","Weather","Battery","Photo","Quotes","Music","Productivity","Countdown","Utility")
- private var style="Liquid Glass"; private var color=0xFF7654D8.toInt(); private var alpha=150; private var category="All"
+ private var style="Liquid Glass"; private var color=0xFF7654D8.toInt(); private var bgAlpha=150; private var category="All"
  private lateinit var catalog:LinearLayout; private lateinit var count:TextView
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=bg;window.navigationBarColor=bg
  if(Build.VERSION.SDK_INT>=28)window.attributes=window.attributes.apply{layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER}
- style=prefs.getString("style",style)?:style;color=prefs.getInt("color",color);alpha=prefs.getInt("alpha",alpha);build()}
+ style=prefs.getString("style",style)?:style;color=prefs.getInt("color",color);bgAlpha=prefs.getInt("bgAlpha",bgAlpha);build()}
  private fun build(){
  val scroll=ScrollView(this).apply{setBackgroundColor(bg);isFillViewport=true}
  val root=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(22),dp(20),dp(30))}
@@ -30,7 +30,7 @@ class MainActivity : Activity() {
  val b=if(Build.VERSION.SDK_INT>=30)i.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom else i.systemWindowInsetBottom;root.setPadding(dp(20),dp(22)+t,dp(20),dp(30)+b);i};setContentView(scroll)
  root.addView(txt("WIDGET STUDIO  ✦",12,purple,true));root.addView(txt("Make it yours.",34,Color.WHITE,true).apply{setPadding(0,dp(8),0,dp(4))})
  root.addView(txt("200+ designs • custom styles • home-screen widgets",13,0xFFB9B5C9.toInt(),false))
- val preview=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(16),dp(18),dp(16));background=shape(color,22,alpha)}
+ val preview=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(16),dp(18),dp(16));background=shape(color,22,bgAlpha)}
  preview.addView(txt("LIVE PREVIEW  /  $style",10,Color.WHITE,true))
  preview.addView(txt(prefs.getString("title","10:24")?:"10:24",34,Color.WHITE,true).apply{setPadding(0,dp(8),0,0)})
  preview.addView(txt("MONDAY  •  YOUR HOME SCREEN",10,0xFFE5DDFB.toInt(),true));root.addView(preview,margin(22,20))
@@ -44,10 +44,10 @@ class MainActivity : Activity() {
  root.addView(edit,LinearLayout.LayoutParams(-1,dp(50)).apply{topMargin=dp(6);bottomMargin=dp(12)})
  root.addView(txt("Background color",12,Color.WHITE,true))
  val cr=LinearLayout(this).apply{orientation=0}
- listOf(0xFF7654D8.toInt(),0xFF1C2438.toInt(),0xFF101010.toInt(),0xFF167C70.toInt(),0xFFB34B79.toInt(),0xFF315E9E.toInt(),0xFF8A6B35.toInt(),Color.TRANSPARENT).forEach{c->cr.addView(TextView(this).apply{text=if(c==Color.TRANSPARENT)"◌" else " ";gravity=Gravity.CENTER;background=shape(if(c==Color.TRANSPARENT)0xFF383445.toInt() else c,30,255);setOnClickListener{color=c;save();preview.background=shape(color,22,alpha)}},LinearLayout.LayoutParams(dp(38),dp(38)).apply{setMargins(dp(3),dp(8),dp(3),dp(8))})}
+ listOf(0xFF7654D8.toInt(),0xFF1C2438.toInt(),0xFF101010.toInt(),0xFF167C70.toInt(),0xFFB34B79.toInt(),0xFF315E9E.toInt(),0xFF8A6B35.toInt(),Color.TRANSPARENT).forEach{c->cr.addView(TextView(this).apply{text=if(c==Color.TRANSPARENT)"◌" else " ";gravity=Gravity.CENTER;background=shape(if(c==Color.TRANSPARENT)0xFF383445.toInt() else c,30,255);setOnClickListener{color=c;save();preview.background=shape(color,22,bgAlpha)}},LinearLayout.LayoutParams(dp(38),dp(38)).apply{setMargins(dp(3),dp(8),dp(3),dp(8))})}
  root.addView(cr);val alabel=txt("Background transparency",12,Color.WHITE,true);root.addView(alabel)
- val seek=SeekBar(this).apply{max=255;progress=alpha;setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onProgressChanged(s:SeekBar?,p:Int,u:Boolean){alpha=p;alabel.text="Background transparency  •  "+(p*100/255)+"%";prefs.edit().putInt("alpha",p).apply();preview.background=shape(color,22,p)};override fun onStartTrackingTouch(s:SeekBar?){};override fun onStopTrackingTouch(s:SeekBar?){}})}
- root.addView(seek);root.addView(CheckBox(this).apply{text="Fully transparent background";setTextColor(Color.WHITE);isChecked=alpha==0;setOnCheckedChangeListener{_,v->alpha=if(v)0 else 150;seek.progress=alpha}})
+ val seek=SeekBar(this).apply{max=255;progress=bgAlpha;setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onProgressChanged(s:SeekBar?,p:Int,u:Boolean){bgAlpha=p;alabel.text="Background transparency  •  "+(p*100/255)+"%";prefs.edit().putInt("bgAlpha",p).apply();preview.background=shape(color,22,p)};override fun onStartTrackingTouch(s:SeekBar?){};override fun onStopTrackingTouch(s:SeekBar?){}})}
+ root.addView(seek);root.addView(CheckBox(this).apply{text="Fully transparent background";setTextColor(Color.WHITE);isChecked=bgAlpha==0;setOnCheckedChangeListener{_,v->bgAlpha=if(v)0 else 150;seek.progress=bgAlpha}})
  root.addView(btn("SAVE CUSTOMIZATION"){save();toast("Saved. Add a widget below.")},margin(10,10))
  heading(root,"WIDGET LIBRARY");count=txt("252+ style combinations",12,purple,true);root.addView(count)
  root.addView(Spinner(this).apply{adapter=adapter(cats);onItemSelectedListener=listener{category=it;render() }},margin(8,8))
@@ -71,7 +71,7 @@ class MainActivity : Activity() {
  repeat(4){i->box.addView(txt("App "+(i+1),12,Color.WHITE,true));spinners.add(Spinner(this).apply{adapter=adapter(apps.map{it.first});setSelection(i.coerceAtMost(apps.lastIndex))}.also{box.addView(it)})}
  android.app.AlertDialog.Builder(this).setTitle("Choose four apps").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Add folder"){_,_->val p=getSharedPreferences("folder_apps",MODE_PRIVATE).edit();spinners.forEachIndexed{i,s->p.putString("app$i",apps[s.selectedItemPosition].second)};p.apply();pin(FourAppFolderProvider::class.java)}.show()
  }
- private fun save(){prefs.edit().putString("style",style).putInt("color",color).putInt("alpha",alpha).apply()}
+ private fun save(){prefs.edit().putString("style",style).putInt("color",color).putInt("bgAlpha",bgAlpha).apply()}
  private fun pin(c:Class<*>){if(Build.VERSION.SDK_INT>=26){val m=getSystemService(AppWidgetManager::class.java);if(m.isRequestPinAppWidgetSupported)m.requestPinAppWidget(ComponentName(this,c),null,null)else toast("Open Home screen → Widgets → Widget Studio")}else toast("Long-press home screen and choose Widgets")}
  private fun heading(r:LinearLayout,s:String){r.addView(txt(s,11,purple,true).apply{setPadding(0,dp(14),0,dp(8))})}
  private fun adapter(a:List<String>)=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,a)
