@@ -6,6 +6,7 @@ on:
     paths:
       - 'GlassWidgetMaker.zip'
       - '.github/workflows/android-apk.yml'
+      - 'ci/patch_features.py'
   workflow_dispatch:
 
 permissions:
