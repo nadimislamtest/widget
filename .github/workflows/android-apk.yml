@@ -52,8 +52,14 @@ jobs:
               s = p.read_text()
               if 'import androidx.compose.foundation.interaction.MutableInteractionSource' not in s:
                   s = s.replace('import androidx.compose.foundation.*',
-                                'import androidx.compose.foundation.*\\nimport androidx.compose.foundation.interaction.MutableInteractionSource')
+                                'import androidx.compose.foundation.*\nimport androidx.compose.foundation.interaction.MutableInteractionSource')
                   p.write_text(s)
+          p = Path('app/src/main/kotlin/com/glasswidgets/maker/Editor.kt')
+          if p.exists():
+              s = p.read_text()
+              s = s.replace('{ p -> remember(p) { Apps.icon(ctx, p)?.toBitmap(96, 96)?.asImageBitmap() } }',
+                            '{ p -> Apps.icon(ctx, p)?.toBitmap(96, 96)?.asImageBitmap() }')
+              p.write_text(s)
           PY
 
       - name: Build Debug and Release APKs
