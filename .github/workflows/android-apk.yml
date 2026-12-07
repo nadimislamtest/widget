@@ -1,0 +1,71 @@
+name: Build Glass Widget Maker APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'GlassWidgetMaker-Updated.zip'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Extract uploaded project
+        run: |
+          mkdir -p source
+          unzip -q GlassWidgetMaker-Updated.zip -d source
+          test -f source/GlassWidgetMaker/settings.gradle.kts
+          test -f source/GlassWidgetMaker/app/build.gradle.kts
+
+      - name: Apply build compatibility fixes
+        working-directory: source/GlassWidgetMaker
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('app/src/main/res/layout/widget_cell_h.xml')
+          if p.exists():
+              s = p.read_text()
+              s = s.replace('android:gravity="center" android:singleLine="true" android:ellipsize="end" android:visibility="gone" android:gravity="start"',
+                            'android:singleLine="true" android:ellipsize="end" android:visibility="gone" android:gravity="start"')
+              p.write_text(s)
+          p = Path('app/src/main/kotlin/com/glasswidgets/maker/Ui.kt')
+          if p.exists():
+              s = p.read_text()
+              if 'import androidx.compose.foundation.interaction.MutableInteractionSource' not in s:
+                  s = s.replace('import androidx.compose.foundation.*',
+                                'import androidx.compose.foundation.*\\nimport androidx.compose.foundation.interaction.MutableInteractionSource')
+                  p.write_text(s)
+          PY
+
+      - name: Build Debug and Release APKs
+        working-directory: source/GlassWidgetMaker
+        run: gradle --no-daemon --stacktrace assembleDebug assembleRelease
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Glass-Widget-Maker-APKs
+          path: |
+            source/GlassWidgetMaker/app/build/outputs/apk/debug/*.apk
+            source/GlassWidgetMaker/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
