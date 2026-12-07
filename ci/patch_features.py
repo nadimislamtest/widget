@@ -9,6 +9,14 @@ s = s.replace(
     'val layout: FolderLayout = FolderLayout.L2x2, val folderStyle:',
     'val layout: FolderLayout = FolderLayout.AUTO, val iconPackPackage: String = "", val folderStyle:'
 )
+s = s.replace(
+    'fun load(c: Context, id: Int): WidgetConfig? = p(c).getString("w$id", null)?.let { runCatching { gson.fromJson(it, WidgetConfig::class.java) }.getOrNull() }',
+    'fun load(c: Context, id: Int): WidgetConfig? = p(c).getString("w$id", null)?.let { runCatching { gson.fromJson(it, WidgetConfig::class.java)?.copy(layout = FolderLayout.AUTO, iconPackPackage = gson.fromJson(it, WidgetConfig::class.java)?.iconPackPackage.orEmpty()) }.getOrNull() }'
+)
+s = s.replace(
+    'val r = p(c).getString("pending_$t", null)?.let { runCatching { gson.fromJson(it, WidgetConfig::class.java) }.getOrNull() }',
+    'val r = p(c).getString("pending_$t", null)?.let { runCatching { gson.fromJson(it, WidgetConfig::class.java)?.copy(layout = FolderLayout.AUTO, iconPackPackage = gson.fromJson(it, WidgetConfig::class.java)?.iconPackPackage.orEmpty()) }.getOrNull() }'
+)
 p.write_text(s)
 
 # Icon pack lookup using the common appfilter.xml format.
