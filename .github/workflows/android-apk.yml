@@ -119,6 +119,9 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Apply Auto Fit, backup/restore and icon pack features
+        run: python3 ci/patch_features.py
+
       - name: Build APKs
         working-directory: source/GlassWidgetMaker
         run: gradle --no-daemon --stacktrace assembleDebug assembleRelease
